@@ -83,18 +83,58 @@ function choose(x){
  labels.forEach((l,i)=>{let b=document.createElement('button');b.textContent=l;b.style='color:#141414;background:'+colors[i];b.onclick=()=>{move(x,i);$('modal').close()};$('modal').append(b)})
  let b=document.createElement('button');b.textContent='移除';b.onclick=()=>{move(x,-1);$('modal').close()};$('modal').append(b)
 }
+// Continue scrolling even while a dragged poster is held still at the top.
+let scrollRate=Number(localStorage.wlScrollRate??900)
+let frame=0,lastTick=0,speed=0,limit=0,remainder=0
+function stopEdge(){
+ cancelAnimationFrame(frame)
+ frame=speed=limit=remainder=0
+}
+function endDrag(){
+ stopEdge()
+ drag=null
+ document.querySelectorAll('.zone.over').forEach(z=>z.classList.remove('over'))
+}
+function edgeTick(now){
+ if(!drag||!limit||scrollY<=0)return stopEdge()
+ const dt=Math.min(.05,Math.max(0,(now-lastTick)/1000))
+ lastTick=now
+ speed=Math.min(limit,speed+scrollRate*1.6*dt)
+ remainder+=speed*dt
+ const pixels=Math.floor(remainder)
+ remainder-=pixels
+ if(pixels)window.scrollBy(0,-pixels)
+ frame=requestAnimationFrame(edgeTick)
+}
+document.addEventListener('dragover',e=>{
+ if(!drag)return
+ const band=Math.min(110,innerHeight*.18)
+ if(!scrollRate||e.clientY<0||e.clientY>=band||scrollY<=0)return stopEdge()
+ limit=scrollRate*(1-.85*e.clientY/band)
+ if(!frame){
+  lastTick=performance.now()
+  frame=requestAnimationFrame(edgeTick)
+ }
+})
+document.addEventListener('dragleave',e=>{
+ if(!e.relatedTarget&&(e.clientX<=0||e.clientX>=innerWidth||e.clientY<=0||e.clientY>=innerHeight))stopEdge()
+})
+document.addEventListener('drop',endDrag)
+document.addEventListener('dragend',endDrag)
+window.addEventListener('blur',endDrag)
 function card(x,lib){
  let b=document.createElement('button'),img=new Image(),s=document.createElement('span')
  b.className='card';b.dataset.id=x.id;b.title=x.name+' '+x.year;img.crossOrigin="anonymous";img.src=remote(x.pic);img.onerror=()=>{img.onerror=null;img.src=x.pic};img.alt=x.name;img.draggable=false;b.append(img)
  if(lib||state.names){s.textContent=x.name;b.append(s)}
  if(lib){let meta=document.createElement('small');meta.textContent=[x.kind||'动画',x.year].filter(Boolean).join(' · ');b.append(meta);let a=document.createElement('i'),added=locate(x)>=0;a.textContent=added?'✓':'+';b.append(a);b.classList.toggle('added',added)}
- b.draggable=true;b.ondragstart=e=>{drag=x;e.dataTransfer.setData('text/plain',x.id)};b.ondragend=()=>drag=null
+ b.draggable=true;b.ondragstart=e=>{drag=x;e.dataTransfer.setData('text/plain',x.id)};b.ondragend=endDrag
  b.onclick=()=>{if(locate(x)>=0)return choose(x);move(x,dest);toast('已加入「'+labels[dest]+'」')}
  return b
 }
 function setDest(i){dest=i;$('target').textContent='加入'+labels[i]+' ▾'}
 $('target').onclick=()=>{dialog('添加到','');labels.forEach((l,i)=>{let b=document.createElement('button');b.textContent=l;b.onclick=()=>{setDest(i);$('modal').close()};$('modal').append(b)})}
 function render(){
+ const position=window.scrollY
  $('heading').textContent=state.title;$('names').checked=state.names
  $('board').replaceChildren();$('tray').replaceChildren()
  state.rows.forEach((r,i)=>{
@@ -105,12 +145,18 @@ function render(){
  z.onclick=e=>{if(e.target===z&&!r.length){$('query').focus();$('library').scrollIntoView({block:'nearest'})}}
  z.ondragover=e=>{e.preventDefault();z.classList.add('over')}
  z.ondragleave=e=>{if(!z.contains(e.relatedTarget))z.classList.remove('over')}
- z.ondrop=e=>{e.preventDefault();z.classList.remove('over');let b=e.target.closest('.card');if(b&&e.clientX>b.getBoundingClientRect().left+b.offsetWidth/2)b=b.nextElementSibling;if(drag)move(drag,i,b?.dataset.id);drag=null}
+ z.ondrop=e=>{e.preventDefault();z.classList.remove('over');let b=e.target.closest('.card');if(b&&e.clientX>b.getBoundingClientRect().left+b.offsetWidth/2)b=b.nextElementSibling;const item=drag;endDrag();if(item)move(item,i,b?.dataset.id)}
  })
  $('stats').innerHTML='已评价 <b>'+state.rows.slice(0,5).flat().length+'</b> 部';$('count').textContent=state.rows[5].length+' 部'
  $('clearBoard').disabled=!state.rows.some(row=>row.length)
  $('undo').disabled=!historyList.length;$('undo').style.opacity=historyList.length?1:.45
- showCards()
+ // Keep the results list, focus and scroll offset intact after each move.
+ for(const b of $('results').children){
+  const added=locate(b.dataset)>=0
+  b.classList.toggle('added',added)
+  b.querySelector('i').textContent=added?'✓':'+'
+ }
+ window.scrollTo(0,position)
  try{localStorage.yingjie=JSON.stringify(state);$('saved').textContent='✓ 已保存到本机'}catch{$('saved').textContent='保存失败'}
 }
 function showCards(){$('results').replaceChildren(...found.map(x=>card(x,true)))}
@@ -139,7 +185,9 @@ $('theme').onclick=()=>applyTheme(lightMode()?'dark':'light')
 systemLight.onchange=()=>{if(preference==='auto')applyTheme('auto')}
 applyTheme(preference)
 $('settings').onclick=()=>{
- dialog('设置与备份','<label id="appearance">外观模式<select id="modeSelect"><option value="auto">跟随系统</option><option value="light">日间模式</option><option value="dark">夜间模式</option></select></label><p>TMDB 全站搜索已启用，无需个人密钥。</p><hr><button id="backup">备份榜单</button><button id="restore">恢复备份</button><input hidden type="file" id="file" accept=".json"><p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>')
+ dialog('设置与备份','<label id="appearance">外观模式<select id="modeSelect"><option value="auto">跟随系统</option><option value="light">日间模式</option><option value="dark">夜间模式</option></select></label><label style="display:flex;align-items:center;justify-content:space-between;margin-top:12px">拖至顶部自动上滚<select id="rate"><option value="0">关闭加速</option><option value="450">慢速</option><option value="900">标准</option><option value="1500">快速</option></select></label><p>TMDB 全站搜索已启用，无需个人密钥。</p><hr><button id="backup">备份榜单</button><button id="restore">恢复备份</button><input hidden type="file" id="file" accept=".json"><p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>')
+ $('rate').value=scrollRate
+ $('rate').onchange=e=>{scrollRate=Number(e.target.value);localStorage.wlScrollRate=scrollRate}
  $('modeSelect').value=preference
  $('modeSelect').onchange=e=>applyTheme(e.target.value)
  $('backup').onclick=()=>download(new Blob([JSON.stringify(state)],{type:'application/json'}),'json')
