@@ -1,0 +1,224 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WorksLadder · 影阶</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101113;color:#f6f6f7;font:14px Arial,"PingFang SC","Microsoft YaHei",sans-serif;--lime:#c2fa68;--line:#313236;--muted:#a4a5ad}button,input{font:inherit;color:inherit;border:0;border-radius:9px;background:#2a2b30;padding:10px 15px}button{cursor:pointer;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:7px}button:hover{filter:brightness(1.2)}.accent{background:var(--lime);color:#161914}svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+header{border-bottom:1px solid var(--line)}nav,main{max-width:1440px;margin:auto;padding:0 4vw}nav,.flex{display:flex;align-items:center;gap:12px}nav{height:72px}.brand{font-size:22px;font-weight:900;letter-spacing:1px}.mark{width:33px;height:29px;transform:skew(-14deg);background:linear-gradient(var(--lime) 25%,transparent 25% 37%,var(--lime) 37% 63%,transparent 63% 75%,var(--lime) 75%);clip-path:polygon(0 0,100% 0,100% 25%,80% 25%,80% 65%,60% 65%,60% 100%,0 100%)}.grow{flex:1}.quiet,small{color:var(--muted)}small{font-size:13px}.plain{background:transparent;padding:6px;color:var(--muted)}.plain:hover{color:white}
+main{display:grid;grid-template-columns:minmax(0,1fr) 348px;gap:26px;margin:30px auto}.title{font-size:clamp(23px,2.3vw,35px);font-weight:800;margin:0;overflow-wrap:anywhere;letter-spacing:-.6px}.info{margin:12px 0 24px;color:var(--muted);font-size:13px}.info b{color:var(--lime)}.row{display:flex;min-height:112px;background:#1b1c20;border-radius:12px;overflow:hidden;margin-bottom:7px}.rank{width:102px;flex:none;display:grid;place-items:center;color:#18181c;font-weight:900;font-size:22px}.zone{flex:1;display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:8px;min-width:0}.zone:empty:after{content:'＋';display:grid;place-items:center;width:30px;height:30px;border:1px dashed #515259;color:#75777f;border-radius:8px;margin:auto;font-size:20px}.zone:empty{cursor:pointer;background:radial-gradient(#ffffff09 1px,transparent 1px) center/13px 13px}.zone.over{background:#303829;box-shadow:inset 0 0 0 2px var(--lime)}
+aside,dialog{background:#1b1c20;border:1px solid var(--line);border-radius:17px;padding:20px;color:white}aside{align-self:start;position:sticky;top:12px}h2{font-size:18px;margin:0}h2 svg{color:var(--lime);margin-right:8px;width:21px;height:21px}.tabs{background:#101114;border-radius:10px;padding:4px;margin:17px 0 12px}.tabs button{flex:1;padding:8px;background:none;color:var(--muted)}.tabs .active{background:#323338;color:white}.dot{height:8px;width:8px;border-radius:50%;background:#ff87ab}form{display:flex;border:1px solid #393a40;background:#121316;padding:4px;border-radius:10px}input{min-width:0;width:100%}form input{background:none;outline:none;padding:8px}form:focus-within{border-color:var(--lime)}form button{padding:8px 10px}
+#results{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px 11px;max-height:485px;overflow:auto;scrollbar-width:thin}.card{padding:0;display:block;position:relative;min-width:0;background:none;text-align:left;font-weight:400}.card img{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:7px;background:#343539}.card span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:6px;font-size:13px}.card i{position:absolute;top:5px;right:5px;border-radius:50%;background:#101114d9;width:22px;height:22px;display:grid;place-items:center;font:18px Arial}.card:hover i,.card.added i{color:black;background:var(--lime)}.zone .card{width:64px}.zone span{font-size:11px}.section{margin:14px 0 10px}.tray{margin-top:19px}.tray .zone{margin-top:10px;border:1px dashed #45464d;min-height:90px;border-radius:12px}.tray .zone:empty:after{content:'点击右侧海报添加，或直接拖到上方等级';width:auto;font-size:13px;border:none;color:var(--muted)}
+dialog{width:min(390px,94vw)}dialog::backdrop{background:#000a}dialog input{margin:18px 0}dialog button{margin:4px}a{color:var(--lime)}p{line-height:1.7;color:#bbb}#toast{position:fixed;bottom:25px;left:50%;transform:translateX(-50%);background:var(--lime);color:black;padding:12px 20px;border-radius:10px;z-index:4}#msg{line-height:1.7;color:#bbb}label{cursor:pointer}input[type=checkbox]{width:auto;accent-color:var(--lime);vertical-align:middle}
+@media(max-width:920px){main{grid-template-columns:minmax(0,1fr) 292px;gap:14px;padding:0 2vw}.rank{width:78px;font-size:19px}aside{padding:14px}}
+@media(max-width:740px){main{display:flex;flex-direction:column;padding:0 14px;margin:18px auto}nav{height:60px;gap:6px}nav small,.desktop{display:none}.rank{width:70px;font-size:17px}.row{min-height:80px}.zone .card{width:45px}aside{width:100%;position:static}.info{margin-bottom:14px}.tray .zone:empty:after{content:'轻触下方海报添加作品'}#results{grid-template-columns:repeat(3,1fr)}nav button{padding:9px}.brand{font-size:19px}}
+select{background:#292b30;color:white;border:1px solid #41434a;border-radius:8px;padding:8px;max-width:100%;font:inherit}
+.filters{margin-bottom:12px}.filters select{flex:1}#series{width:100%;margin-top:12px}
+.card small{display:block;font-size:11px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand{letter-spacing:-.7px}@media(max-width:400px){.brand{font-size:16px}.mark{width:22px;height:22px}nav{padding:0 8px}}
+</style>
+<header><nav><div class="mark"></div><div class="brand">WorksLadder</div><small>影阶</small><div class="grow"></div><small id="saved"></small><button id="settings" title="设置与备份" data-icon="settings"></button><button class="accent" id="save" data-icon="download">导出 PNG</button></nav></header>
+<main><section><div class="flex"><h1 class="title" id="heading"></h1><button class="plain" title="修改标题" id="edit" data-icon="pen"></button></div>
+<div class="flex info"><span id="stats"></span><div class="grow"></div><label><input type="checkbox" id="names"> 显示片名</label><button id="undo" title="撤销" class="plain" data-icon="undo">撤销</button></div>
+<div id="board"></div><div class="tray"><div class="flex"><h2>待评价</h2><small id="count"></small><div class="grow"></div><small class="desktop">拖动排序 · 点击海报调整等级</small></div><div id="tray"></div></div></section>
+<aside id="library"><div class="flex"><h2 id="libTitle"></h2><div class="grow"></div><button class="plain" id="target">加入待评价</button></div>
+<div class="tabs flex"><button id="bg" class="active"><i class="dot"></i>Bangumi</button><button id="tm"><i class="dot" style="background:#47c6dc"></i>TMDB</button></div>
+<div class="flex filters"><select aria-label="作品类型" id="kind"><option value="anime">动画</option><option value="comic">漫画</option></select><label id="only" hidden><input type="checkbox" id="first"> 只看第 1 卷</label></div>
+<form><input id="query" type="search" placeholder="搜索动画名称…" maxlength="100"><button class="accent" title="搜索" data-icon="search"></button></form>
+<select hidden id="series" aria-label="选择漫画系列"></select><div class="flex section"><small id="caption"></small><div class="grow"></div><button class="plain" id="reset" data-icon="refresh">换一批</button></div><div id="msg"></div><div id="results"></div></aside></main>
+<dialog id="modal"></dialog><div id="toast" hidden></div>
+<script>
+const $=id=>document.getElementById(id)
+const paths={pen:'M4 16L16 4Q18 2 20 4T20 8L8 20L3 21Z M14 6L18 10',settings:'M3 7H8M12 7H21M3 17H14M18 17H21M8 7a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M14 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',download:'M12 3V15M7 10L12 15L17 10M4 15V21H20V15',undo:'M9 5L3 11L9 17M3 11H14Q21 11 21 19',search:'M17 10a7 7 0 1 0 -14 0a7 7 0 1 0 14 0M15 15L21 21',refresh:'M21 11A9 9 0 1 0 19 18M21 4V11H14',film:'M3 4H21V20H3ZM7 4V20M17 4V20M3 9H7M3 15H7M17 9H21M17 15H21'}
+const icon=k=>'<svg viewBox="0 0 24 24"><path d="'+paths[k]+'"/></svg>'
+document.querySelectorAll('[data-icon]').forEach(b=>b.innerHTML=icon(b.dataset.icon)+b.innerHTML)
+$('libTitle').innerHTML=icon('film')+'作品库'
+const labels=['夯','顶级','人上人','NPC','拉完了','待评价'],colors=['#ff8183','#ffb477','#ffda76','#a7df99','#83b8fa','#ddd']
+let state=JSON.parse(localStorage.yingjie||'null')||{title:'2026 我的作品排行榜',rows:labels.map(()=>[]),names:false}
+let historyList=[],source='bg',dest=5,drag=null,found=[],timer,seq=0,offset=0
+function toast(s){$('toast').textContent=s;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,2600)}
+function change(fn){historyList.push(structuredClone(state));if(historyList.length>40)historyList.shift();fn();render()}
+function locate(x){return state.rows.findIndex(r=>r.some(y=>y.id===x.id))}
+function move(x,to,before){
+ if(before===x.id)return
+ change(()=>{state.rows=state.rows.map(r=>r.filter(y=>y.id!==x.id))
+ if(to>=0){let r=state.rows[to],i=r.findIndex(y=>y.id===before);r.splice(i<0?r.length:i,0,x)}})
+}
+function dialog(title,html){
+ let m=$('modal');m.innerHTML='<div class="flex"><h2 class="grow"></h2><button id="close">✕</button></div>'+html
+ m.querySelector('h2').textContent=title;$('close').onclick=()=>m.close();m.showModal()
+}
+function choose(x){
+ dialog(x.name,'<p>移到以下等级，或从榜单移除</p>')
+ labels.forEach((l,i)=>{let b=document.createElement('button');b.textContent=l;b.style='color:#141414;background:'+colors[i];b.onclick=()=>{move(x,i);$('modal').close()};$('modal').append(b)})
+ let b=document.createElement('button');b.textContent='移除';b.onclick=()=>{move(x,-1);$('modal').close()};$('modal').append(b)
+}
+function card(x,lib){
+ let b=document.createElement('button'),img=new Image(),s=document.createElement('span')
+ b.className='card';b.dataset.id=x.id;b.title=x.name+' '+x.year;img.crossOrigin="anonymous";img.src=remote(x.pic);img.onerror=()=>{img.onerror=null;img.src=x.pic};img.alt=x.name;img.draggable=false;b.append(img)
+ if(lib||state.names){s.textContent=x.name;b.append(s)}
+ if(lib){let meta=document.createElement('small');meta.textContent=[x.kind||'动画',x.year].filter(Boolean).join(' · ');b.append(meta);let a=document.createElement('i'),added=locate(x)>=0;a.textContent=added?'✓':'+';b.append(a);b.classList.toggle('added',added)}
+ b.draggable=true;b.ondragstart=e=>{drag=x;e.dataTransfer.setData('text/plain',x.id)};b.ondragend=()=>drag=null
+ b.onclick=()=>{if(locate(x)>=0)return choose(x);move(x,dest);toast('已加入「'+labels[dest]+'」')}
+ return b
+}
+function setDest(i){dest=i;$('target').textContent='加入'+labels[i]+' ▾'}
+$('target').onclick=()=>{dialog('添加到','');labels.forEach((l,i)=>{let b=document.createElement('button');b.textContent=l;b.onclick=()=>{setDest(i);$('modal').close()};$('modal').append(b)})}
+function render(){
+ $('heading').textContent=state.title;$('names').checked=state.names
+ $('board').replaceChildren();$('tray').replaceChildren()
+ state.rows.forEach((r,i)=>{
+ let z=document.createElement('div');z.className='zone'
+ if(i===5)$('tray').append(z)
+ else{let row=document.createElement('div');row.className='row';row.innerHTML='<div class="rank" style="background:'+colors[i]+'">'+labels[i]+'</div>';row.append(z);$('board').append(row)}
+ z.append(...r.map(x=>card(x,false)))
+ z.onclick=e=>{if(e.target===z&&!r.length){setDest(i);$('query').focus();$('library').scrollIntoView({block:'nearest'})}}
+ z.ondragover=e=>{e.preventDefault();z.classList.add('over')}
+ z.ondragleave=e=>{if(!z.contains(e.relatedTarget))z.classList.remove('over')}
+ z.ondrop=e=>{e.preventDefault();z.classList.remove('over');let b=e.target.closest('.card');if(b&&e.clientX>b.getBoundingClientRect().left+b.offsetWidth/2)b=b.nextElementSibling;if(drag)move(drag,i,b?.dataset.id);drag=null}
+ })
+ $('stats').innerHTML='已评价 <b>'+state.rows.slice(0,5).flat().length+'</b> 部';$('count').textContent=state.rows[5].length+' 部'
+ $('undo').disabled=!historyList.length;$('undo').style.opacity=historyList.length?1:.45
+ showCards()
+ try{localStorage.yingjie=JSON.stringify(state);$('saved').textContent='✓ 已保存到本机'}catch{$('saved').textContent='保存失败'}
+}
+function showCards(){$('results').replaceChildren(...found.map(x=>card(x,true)))}
+$('undo').onclick=()=>{state=historyList.pop();render()}
+$('names').onchange=()=>change(()=>state.names=$('names').checked)
+$('edit').onclick=()=>{
+ dialog('修改标题','<form id="rename"><input maxlength="60" required id="newTitle"><button class="accent" style="white-space:nowrap">保存</button></form>')
+ $('newTitle').value=state.title;$('newTitle').select();$('rename').onsubmit=e=>{e.preventDefault();if($('newTitle').value.trim())change(()=>state.title=$('newTitle').value.trim());$('modal').close()}
+}
+$('settings').onclick=()=>{
+ dialog('设置与备份','<p>TMDB API Key 或 API Read Access Token<br>仅保存在当前浏览器标签页，直接用于访问 TMDB。<a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">申请凭据 ↗</a></p><input id="token" type="password" placeholder="粘贴凭据，留空可清除"><button class="accent" id="apply">保存设置</button><hr><button id="backup">备份榜单</button><button id="restore">恢复备份</button><input hidden type="file" id="file" accept=".json"><p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>')
+ $('token').value=sessionStorage.tmdb||''
+ $('apply').onclick=()=>{sessionStorage.tmdb=$('token').value.trim();$('modal').close();if(source==='tm')load()}
+ $('backup').onclick=()=>download(new Blob([JSON.stringify(state)],{type:'application/json'}),'json')
+ $('restore').onclick=()=>$('file').click()
+ $('file').onchange=async()=>{
+ try{let data=JSON.parse(await $('file').files[0].text())
+ if(typeof data.title!=='string'||data.rows.length!==6||!data.rows.every(r=>Array.isArray(r)&&r.every(x=>typeof x.name==='string'&&typeof x.id==='string'&&/^(\/cover\/l\/|https:\/\/image\.tmdb\.org\/t\/p\/w342\/)[\w./-]+$/.test(x.pic))))throw Error()
+ change(()=>state=data);$('modal').close()}catch{alert('备份文件格式错误')}
+ }
+}
+async function tmdb(q){
+ let type=$('kind').value,key=sessionStorage.tmdb,params=new URLSearchParams({language:'zh-CN',include_adult:'false'}),headers={}
+ if(key.includes('.'))headers.Authorization='Bearer '+key
+ else params.set('api_key',key)
+ if(q)params.set('query',q)
+ let res=await fetch('https://api.themoviedb.org/3/'+(q?'search/'+type:type+'/popular')+'?'+params,{headers})
+ if(!res.ok)throw Error(res.status===401?'凭据无效，请在设置中重新填写。':'TMDB 暂时不可用')
+ return (await res.json()).results.filter(x=>x.poster_path&&x.media_type!=='person').map(x=>({kind:type==='movie'?'电影':'剧集',id:type+x.id,name:x.title||x.name,year:(x.release_date||x.first_air_date||'').slice(0,4),pic:'https://image.tmdb.org/t/p/w342'+x.poster_path}))
+}
+const popular=[{"id": "b400602", "name": "葬送的芙莉莲", "year": "2023", "pic": "/cover/l/13/c5/400602_ZI8Y9.jpg"}, {"id": "b253", "name": "星际牛仔", "year": "1998", "pic": "/cover/l/c2/4c/253_jJJj9.jpg"}, {"id": "b160209", "name": "你的名字。", "year": "2016", "pic": "/cover/l/20/15/160209_2UzU8.jpg"}, {"id": "b328609", "name": "孤独摇滚！", "year": "2022", "pic": "/cover/l/e2/e7/328609_2EHLJ.jpg"}, {"id": "b373247", "name": "无职转生 第二季 ～到了异世界就拿出真本事～", "year": "2023", "pic": "/cover/l/cf/55/373247_aBFR1.jpg"}, {"id": "b302", "name": "龙猫", "year": "1988", "pic": "/cover/l/57/7b/302_VYbvw.jpg"}, {"id": "b876", "name": "CLANNAD 〜AFTER STORY〜", "year": "2008", "pic": "/cover/l/67/d1/876_dCfrd.jpg"}, {"id": "b285776", "name": "异度侵入", "year": "2020", "pic": "/cover/l/73/90/285776_57c5p.jpg"}, {"id": "b9717", "name": "魔法少女小圆", "year": "2011", "pic": "/cover/l/cb/57/9717_sAVag.jpg"}, {"id": "b326", "name": "攻壳机动队 S.A.C. 2nd GIG", "year": "2004", "pic": "/cover/l/a6/66/326_D8wjw.jpg"}, {"id": "b265", "name": "新世纪福音战士", "year": "1995", "pic": "/cover/l/e5/69/265_Z5Uou.jpg"}]
+const remote=pic=>pic.startsWith('/cover/')?'https://lain.bgm.tv/r/400/pic'+pic:pic
+const comic=()=>$('kind').value==='comic'
+const volume=x=>{
+ const number=String(x.name).normalize('NFKC').match(/(?:\(|第\s*|vol\.?\s*|\s)(\d+)(?:\)|\s*[卷巻])?\s*$/i)
+ return number?Number(number[1]):null
+}
+function entry(x,kind,name){
+ return {id:'b'+x.id,name:name||x.name_cn||x.name,kind,year:(x.date||'').slice(0,4),pic:'/cover/'+x.images.common.split('/cover/').pop()}
+}
+let books=[],bookQuery='',volumes=new Map()
+async function bgSearch(q,id){
+ const manga=comic(),only=$('first').checked,select=$('series')
+ if(!q)return manga?[]:popular
+ if(manga)q=q.replace(/葬送的福利连/g,'葬送的芙莉莲').replace(/^《(.+)》$/,'$1')
+ let items=books
+ if(!manga||bookQuery!==q){
+  try{
+   const res=await fetch('https://api.bgm.tv/v0/search/subjects?limit='+(manga?40:18),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({keyword:q,filter:{type:[manga?1:2]}}),signal:AbortSignal.timeout(14000)})
+   items=(await res.json()).data
+  }catch(e){if(manga)throw e;return (await fetch('/search?q='+encodeURIComponent(q))).json()}
+  if(id!==seq)return []
+  if(!manga)return items.filter(x=>x.images?.common).map(x=>entry(x,x.platform||'动画'))
+  books=items=items.filter(x=>x.platform==='漫画')
+  bookQuery=q
+  const matches=items.filter(x=>x.series)
+  select.replaceChildren(...matches.map(x=>new Option((x.name_cn||x.name)+' · '+(x.date||x.id),x.id)))
+ }
+ const active=items.find(x=>String(x.id)===select.value)
+ select.hidden=!active
+ let singles=[]
+ if(active){
+  if(!volumes.has(active.id)){
+   const res=await fetch('https://api.bgm.tv/v0/subjects/'+active.id+'/subjects',{signal:AbortSignal.timeout(12000)})
+   if(!res.ok)throw Error()
+   volumes.set(active.id,(await res.json()).filter(x=>x.relation==='单行本'&&x.images?.common))
+  }
+  singles=volumes.get(active.id)
+ }else singles=items.filter(x=>x.images?.common)
+ const list=singles.filter(x=>!only||volume(x)===1).sort((a,b)=>(volume(a)??999)-(volume(b)??999))
+ const cards=list.map(x=>{
+  const n=volume(x),label=n?'第 '+n+' 卷':'漫画'
+  return entry(x,label,active&&n?(active.name_cn||active.name)+' '+label:null)
+ })
+ if(only)return cards.slice(0,1)
+ const ids=new Set(cards.map(x=>x.id))
+ return [...cards,...items.filter(x=>x.images?.common&&!ids.has('b'+x.id)).map(x=>entry(x,x.series?'漫画系列':'漫画'))]
+}
+async function load(){
+ let id=++seq,q=$('query').value.trim();$('series').hidden=true;found=[];showCards();$('msg').textContent='加载中…'
+ $('caption').textContent=q?'搜索结果':source==='bg'?'精选动画':$('kind').value==='tv'?'热门剧集':'热门电影'
+ $('reset').innerHTML=icon('refresh')+(q?'返回推荐':'换一批')
+ $('reset').hidden=comic()&&!q
+ if(comic()){
+  $('caption').textContent=q?'漫画搜索结果':'漫画搜索'
+  $('reset').textContent='清空'
+  if(!q){$('msg').textContent='输入漫画名，例如「葬送的芙莉莲」。可勾选只看第 1 卷。';return}
+ }
+ if(source==='tm'&&!sessionStorage.tmdb){$('msg').innerHTML='<p>使用 TMDB 搜索电影和剧集，需要先填写个人 API 凭据。</p><button id="setup">设置 TMDB</button>';$('setup').onclick=$('settings').onclick;return}
+ try{
+ let list=source==='tm'?await tmdb(q):await bgSearch(q,id)
+ if(id!==seq)return
+ found=q?list:list.concat(list).slice(offset%list.length,offset%list.length+Math.min(9,list.length))
+ $('msg').textContent=found.length?'':comic()&&$('first').checked?'没有找到明确标为第 1 卷的封面，请切换系列或取消勾选。':'未找到带海报的作品，请尝试原名或其他关键词。'
+ showCards();$('results').scrollTop=0
+ }catch(e){if(id===seq)$('msg').textContent=source==='tm'&&e.message.includes('凭据')?e.message:'加载失败，请检查网络后重试。'}
+}
+function switchKind(){
+ offset=0;$('only').hidden=!comic()
+ $('query').placeholder='搜索'+$('kind').selectedOptions[0].text+'名称…'
+ load()
+}
+$('kind').onchange=switchKind
+$('series').onchange=$('first').onchange=()=>load()
+for(let k of ['bg','tm'])$(k).onclick=()=>{
+ if(k===source)return
+ source=k
+ for(let t of ['bg','tm'])$(t).classList.toggle('active',t===k)
+ $('kind').replaceChildren(...(k==='bg'?[new Option('动画','anime'),new Option('漫画','comic')]:[new Option('电影','movie'),new Option('剧集','tv')]))
+ switchKind()
+}
+$('reset').onclick=()=>{offset=$('query').value?0:offset+6;$('query').value='';load()}
+$('query').onsearch=()=>{if(!$('query').value)load()}
+document.querySelector('form').onsubmit=e=>{e.preventDefault();load()}
+function download(blob,ext){
+ let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=state.title+'.'+ext;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+}
+$('save').onclick=async()=>{
+ let data=structuredClone(state),rows=data.rows.slice(0,5),button=$('save'),old=button.innerHTML
+ if(!rows.flat().length)return toast('先将作品加入任一等级')
+ button.disabled=true;button.textContent='生成中…'
+ try{
+ const images=new Map()
+ await Promise.all(rows.flat().map(async x=>{let img=new Image();img.crossOrigin='anonymous';for(let path of new Set([remote(x.pic),x.pic])){img.src=path;try{await img.decode();images.set(x.id,img);break}catch{}}}))
+ let step=data.names?340:296,h=rows.map(r=>Math.max(1,Math.ceil(r.length/8))*step+12)
+ let c=document.createElement('canvas');c.width=1860;c.height=184+h.reduce((a,b)=>a+b+10,0)
+ if(c.height>30000)throw Error()
+ let g=c.getContext('2d');g.fillStyle='#101113';g.fillRect(0,0,c.width,c.height)
+ function label(s,x,y,size,color,w,align='center'){g.fillStyle=color;g.textAlign=align;g.textBaseline='middle';g.font='bold '+size+'px sans-serif';g.fillText(s,x,y,w)}
+ label(data.title,40,80,64,'white',1540,'left');label(rows.flat().length+' 部',1740,80,36,'#c2fa68',154)
+ let y=152
+ rows.forEach((r,i)=>{
+ g.fillStyle='#1b1c20';g.fillRect(34,y,1792,h[i]);g.fillStyle=colors[i];g.fillRect(34,y,180,h[i]);label(labels[i],124,y+h[i]/2,44,'#161719',170)
+ r.forEach((x,j)=>{
+ let a=228+j%8*200,b=y+12+Math.floor(j/8)*step,img=images.get(x.id)
+ if(img){let w=Math.min(img.width,img.height*2/3),height=w*1.5;g.drawImage(img,(img.width-w)/2,(img.height-height)/2,w,height,a,b,188,282)}
+ else label(x.name,a+94,b+140,24,'white',182)
+ if(data.names)label(x.name.length>8?x.name.slice(0,7)+'…':x.name,a+94,b+308,23,'white',186)
+ });y+=h[i]+10
+ })
+ let blob=await new Promise(resolve=>c.toBlob(resolve));if(!blob)throw Error()
+ download(blob,'png');toast(images.size<rows.flat().length?'部分海报加载失败，已用片名替代':'榜单已导出，不含待评价作品')
+ }catch{toast('导出失败，请检查图片或榜单长度')}finally{button.disabled=false;button.innerHTML=old}
+}
+render();load()
+</script></html>
