@@ -63,6 +63,12 @@ dialog button:disabled{opacity:.4;cursor:default}
 #more{width:100%;margin-top:10px}
 [hidden]{display:none!important}
 #sortNote:not([hidden]){display:block}
+#formats{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px;margin:0 0 12px;font-size:13px}
+#formats label{display:flex;align-items:center;gap:4px;padding:6px 0}
+#formats input{margin:0}
+#formats label:has(:checked){color:var(--cyan);font-weight:bold}
+#allFormats{padding:6px 7px}
+#allFormats:disabled{color:var(--cyan);background:transparent;cursor:default}
 </style>
 <header><nav><div class="mark"></div><div class="brand">WorksLadder</div><small>影阶</small><div class="grow"></div><small id="saved"></small><button id="theme"></button><button id="settings" title="设置与备份" data-icon="settings"></button><button class="accent" id="save" data-icon="download">导出 PNG</button></nav></header>
 <main><section><div class="flex"><h1 class="title" id="heading"></h1><button class="plain" title="修改标题" id="edit" data-icon="pen"></button><button id="tiers">编辑栏目</button></div>
@@ -70,7 +76,14 @@ dialog button:disabled{opacity:.4;cursor:default}
 <div id="board"></div><div class="tray"><div class="flex"><h2>待评价</h2><small id="count"></small><div class="grow"></div><small class="desktop">拖动排序 · 点击海报调整等级</small></div><div id="tray"></div></div></section>
 <aside id="library"><div class="flex"><h2 id="libTitle"></h2><div class="grow"></div><button class="plain" id="target">加入待评价</button></div>
 <div class="tabs flex"><button id="bg" class="active"><i class="dot"></i>Bangumi</button><button id="tm"><i class="dot" style="background:#47c6dc"></i>TMDB</button></div>
-<div class="flex filters"><select aria-label="作品类型" id="kind"><option value="anime">动画</option><option value="comic">漫画</option></select><label id="only" hidden><input type="checkbox" id="first"> 只看第 1 卷</label></div>
+<div class="flex filters"><select aria-label="作品类型" id="kind"><option value="anime">动画</option><option value="comic">漫画</option><option value="game">游戏</option></select><label id="only" hidden><input type="checkbox" id="first"> 只看第 1 卷</label></div>
+<div id="formats" role="group" aria-label="动画类型（可多选）">
+ <button id="allFormats" title="清除动画类型筛选">全部</button>
+ <label><input type="checkbox" value="TV">TV</label>
+ <label><input type="checkbox" value="剧场版">剧场版</label>
+ <label><input type="checkbox" value="OVA">OVA</label>
+ <label><input type="checkbox" value="其他">其他</label>
+</div>
 <div class="flex filters"><label><input type="checkbox" id="fuzzy"> AI 模糊搜索</label><small class="grow" id="mode"></small></div>
 <form id="searchForm"><input id="query" type="search" placeholder="搜索动画名称…" maxlength="100"><button class="accent" title="搜索" data-icon="search"></button></form>
 <div id="refine"><select id="order" aria-label="搜索结果排序"><option value="relevance">相关度</option><option value="score">评分 ↓ 平均分</option><option value="votes">热度 ↓ 评分人数</option><option value="new">年份 ↓ 新到旧</option><option value="old">年份 ↑ 旧到新</option></select><input id="year" form="searchForm" aria-label="年份或年份范围" placeholder="年份 2020-2025" title="例如 2024 或 2020-2025" maxlength="15"><button id="clearYear" class="plain" title="清除年份" hidden>✕</button></div>
@@ -404,26 +417,53 @@ function entry(x,kind,name){
  return {id:'b'+x.id,score:x.rating?.score,votes:x.rating?.total,name:name||x.name_cn||x.name,kind,year:(x.date||'').slice(0,4),pic:'/cover/'+x.images.common.split('/cover/').pop()}
 }
 let books=[],bookQuery='',volumes=new Map(),bookMore=false
+function formatGroup(platform){
+ return ['TV','剧场版','OVA'].includes(platform)?platform:'其他'
+}
+function selectedFormats(){
+ return $('kind').value==='anime'?[...$('formats').querySelectorAll(':checked')].map(input=>input.value):[]
+}
+function applyFormats(){
+ $('allFormats').disabled=!selectedFormats().length
+ load()
+}
+$('formats').onchange=applyFormats
+$('allFormats').onclick=()=>{
+ $('formats').querySelectorAll('input').forEach(input=>input.checked=false)
+ applyFormats()
+}
+$('allFormats').disabled=true
 async function bgSearch(request){
  const {id,page,area}=request
  const manga=comic(),only=$('first').checked,select=$('series')
  const q=request.query.replace(/^《(.+)》$/,'$1')
- const featured=!manga&&!q&&!from&&!area&&!request.metric
+ const game=$('kind').value==='game'
+ const formats=request.formats
+ const filtering=formats.length>0&&formats.length<4
+ const featured=!game&&!manga&&!formats.length&&!q&&!from&&!area&&!request.metric
  if(featured&&page===1){request.more=true;return popular}
- const filter={type:[manga?1:2]}
+ const filter={type:[manga?1:game?4:2]}
+ if(formats.length===1&&formats[0]!=='其他')filter.meta_tags=formats
  if(from&&(!manga||!q))filter.air_date=['>='+from+'-01-01','<='+to+'-12-31']
  if(area)filter.tag=[areaTags.get(area)]
- const size=manga?40:24,skip=(page-(featured?2:1))*size
+ const size=20
  const key=JSON.stringify([q,area])
  let items=books
  if(!manga||!q||key!==bookQuery||page>1){
-  const res=await fetch('https://api.bgm.tv/v0/search/subjects?limit='+size+'&offset='+skip,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({keyword:q,filter,sort:q?'match':request.metric==='score'?'score':request.metric==='votes'?'heat':'rank'}),signal:AbortSignal.timeout(14000)})
-  if(!res.ok)throw Error()
-  const data=await res.json()
-  if(id!==seq)return []
-  items=data.data
-  request.more=items.length>0&&skip+items.length<data.total
-  if(!manga)return items.filter(x=>x.images?.common).map(x=>entry(x,x.platform||'动画'))
+  items=[]
+  // Skip sparse batches without changing the order of matching subjects.
+  for(let batch=0;batch<5;batch++){
+   const skip=(request.page-(featured?2:1))*size
+   const res=await fetch('https://api.bgm.tv/v0/search/subjects?limit='+size+'&offset='+skip,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({keyword:q,filter,sort:q?'match':request.metric==='score'?'score':request.metric==='votes'?'heat':'rank'}),signal:AbortSignal.timeout(14000)})
+   if(!res.ok)throw Error()
+   const data=await res.json()
+   if(id!==seq)return []
+   request.more=data.data.length>0&&skip+data.data.length<data.total
+   items.push(...data.data.filter(x=>!filtering||(x.images?.common&&formats.includes(formatGroup(x.platform)))))
+   if(!filtering||!request.more||items.length>=9||batch===4)break
+   request.page++
+  }
+  if(!manga)return items.filter(x=>x.images?.common).map(x=>entry(x,game?'游戏':x.platform||'其他'))
   items=items.filter(x=>x.platform==='漫画')
   if(!q||page>1)return items.filter(x=>x.images?.common&&(!only||volume(x)===1)).map(x=>entry(x,x.series?'漫画系列':'漫画'))
   books=items;bookMore=request.more;bookQuery=key
@@ -590,7 +630,7 @@ async function load(raw=false){
   return
  }
  from=range?.[1]||'';to=range?.[2]||from
- $('caption').textContent=q?'搜索结果':from||area?'筛选结果':comic()?'热门漫画':source==='bg'?'精选动画':$('kind').value==='tv'?'热门剧集':'热门电影'
+ $('caption').textContent=q?'搜索结果':from||area?'筛选结果':comic()?'热门漫画':$('kind').value==='game'?'游戏作品':source==='bg'?(selectedFormats().length?'动画筛选':'精选动画'):$('kind').value==='tv'?'热门剧集':'热门电影'
  $('reset').hidden=!(q||from||area)
  $('reset').innerHTML=icon('refresh')+'清空筛选'
  if(source==='tm'){
@@ -612,7 +652,7 @@ async function load(raw=false){
   }
  }
  $('msg').textContent='加载中…'
- const page={id,page:1,area,query:q,more:false,metric:selectedMetric()}
+ const page={id,page:1,area,formats:selectedFormats(),query:q,more:false,metric:selectedMetric()}
  const list=source==='tm'?await tmdb(page):await bgSearch(page)
  if(id!==seq)return
  pool={...page,list}
@@ -620,6 +660,8 @@ async function load(raw=false){
  }catch(e){if(id===seq)$('msg').textContent=source==='tm'&&(e.message.includes('搜索频率')||e.message.startsWith('TMDB'))?e.message:'加载失败，请检查网络后重试。'}
 }
 function switchKind(){
+ $('formats').hidden=$('kind').value!=='anime'
+ $('allFormats').disabled=!selectedFormats().length
  $('only').hidden=!comic()
  $('query').placeholder='搜索'+$('kind').selectedOptions[0].text+'名称…'
  load()
@@ -630,7 +672,7 @@ for(let k of ['bg','tm'])$(k).onclick=()=>{
  if(k===source)return
  source=k
  for(let t of ['bg','tm'])$(t).classList.toggle('active',t===k)
- $('kind').replaceChildren(...(k==='bg'?[new Option('动画','anime'),new Option('漫画','comic')]:[new Option('电影','movie'),new Option('剧集','tv')]))
+ $('kind').replaceChildren(...(k==='bg'?[new Option('动画','anime'),new Option('漫画','comic'),new Option('游戏','game')]:[new Option('电影','movie'),new Option('剧集','tv')]))
  switchKind()
 }
 $('reset').onclick=()=>{$('query').value=$('year').value=$('area').value='';load()}
