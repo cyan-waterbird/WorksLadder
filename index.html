@@ -42,9 +42,22 @@ select{background:#292b30;color:white;border:1px solid #41434a;border-radius:8px
 #theme{padding:10px}
 #appearance{display:flex;align-items:center;justify-content:space-between;margin-top:16px}
 @media(max-width:355px){nav .mark{display:none}nav button{padding:7px}nav{gap:4px}}
+#tiers{margin-left:auto;flex:none;padding:8px 10px;font-size:13px}
+button.rank{min-width:0;grid-template-columns:minmax(0,1fr);border-radius:0;padding:6px;overflow-wrap:anywhere;white-space:normal}
+button.rank:hover{filter:brightness(.96)}
+#tierList{max-height:44vh;overflow:auto}
+.tierLine{display:flex;align-items:center;gap:4px}
+.tierLine i{width:7px;height:34px;border-radius:6px;flex:none}
+.tierLine input{flex:1;margin:4px 0;padding:10px 6px}
+.tierLine small{min-width:40px;text-align:center}
+.tierLine button{padding:9px;width:32px;margin:0;flex:none}
+dialog button:disabled{opacity:.4;cursor:default}
+#tierHint{font-size:13px}
+#target{max-width:65%;overflow-wrap:anywhere}
+#distribution b,dialog button{overflow-wrap:anywhere;max-width:100%}
 </style>
 <header><nav><div class="mark"></div><div class="brand">WorksLadder</div><small>影阶</small><div class="grow"></div><small id="saved"></small><button id="theme"></button><button id="settings" title="设置与备份" data-icon="settings"></button><button class="accent" id="save" data-icon="download">导出 PNG</button></nav></header>
-<main><section><div class="flex"><h1 class="title" id="heading"></h1><button class="plain" title="修改标题" id="edit" data-icon="pen"></button></div>
+<main><section><div class="flex"><h1 class="title" id="heading"></h1><button class="plain" title="修改标题" id="edit" data-icon="pen"></button><button id="tiers">编辑栏目</button></div>
 <div class="flex info"><span id="stats"></span><div class="grow"></div><label><input type="checkbox" id="names"> 显示片名</label><button id="undo" title="撤销" class="plain" data-icon="undo">撤销</button><button id="clearBoard" class="plain" title="清空所有等级和待评价作品，可撤销">重置榜单</button></div>
 <div id="board"></div><div class="tray"><div class="flex"><h2>待评价</h2><small id="count"></small><div class="grow"></div><small class="desktop">拖动排序 · 点击海报调整等级</small></div><div id="tray"></div></div></section>
 <aside id="library"><div class="flex"><h2 id="libTitle"></h2><div class="grow"></div><button class="plain" id="target">加入待评价</button></div>
@@ -63,9 +76,81 @@ const paths={
 const icon=k=>'<svg viewBox="0 0 24 24"><path d="'+paths[k]+'"/></svg>'
 document.querySelectorAll('[data-icon]').forEach(b=>b.innerHTML=icon(b.dataset.icon)+b.innerHTML)
 $('libTitle').innerHTML=icon('film')+'作品库'
-const labels=['夯','顶级','人上人','NPC','拉完了','待评价'],colors=['#ff8183','#ffb477','#ffda76','#a7df99','#83b8fa','#ddd']
-let state=JSON.parse(localStorage.yingjie||'null')||{title:'2026 我的作品排行榜',rows:labels.map(()=>[]),names:false}
-let historyList=[],source='bg',dest=5,drag=null,found=[],timer,seq=0,offset=0
+const defaults=['夯','顶级','人上人','NPC','拉完了']
+const palette=['#ff8183','#ffb477','#ffda76','#a7df99','#83b8fa','#bda5fc','#f9a8cc','#76e0e5','#bed1df','#e8cd98']
+const maxTiers=20
+function validTiers(names){
+ return Array.isArray(names)&&names.length>=1&&names.length<=maxTiers&&
+  names.every(s=>typeof s==='string'&&s.trim()&&s.length<=16&&s===s.trim()&&s!=='待评价')&&new Set(names).size===names.length
+}
+let state=JSON.parse(localStorage.yingjie||'null')||{title:'2026 我的作品排行榜',rows:Array.from({length:defaults.length+1},()=>[]),names:false}
+state.tiers??=defaults.slice()
+let labels=[],colors=[],dest=null
+function editTiers(focusIndex){
+ const draft=state.tiers.map((name,index)=>({name,index}))
+ const removed=[]
+ dialog('编辑栏目',`
+ <div class="flex" style="margin:14px 0"><label class="grow" for="tierCount">栏目数量</label>
+ <select id="tierCount"></select><button id="appendTier">＋ 添加</button></div>
+ <div id="tierList"></div>
+ <p id="tierHint" aria-live="polite"></p>
+ <div class="flex"><button id="restoreTiers" class="plain">恢复默认五档</button><div class="grow"></div><button class="accent" id="applyTiers">保存</button></div>`)
+ const count=$('tierCount'),list=$('tierList')
+ for(let i=1;i<=maxTiers;i++)count.add(new Option(i,i))
+ function validate(){
+  const ok=validTiers(draft.map(t=>t.name.trim()))
+  const n=removed.reduce((sum,t)=>sum+(state.rows[t.index]?.length||0),0)
+  $('tierHint').textContent=!ok?'栏目名不能为空、重复或使用「待评价」。':n?'保存后，移除栏目的 '+n+' 部作品将转入待评价。':'减少数量会从末栏开始移除。栏目内的作品将转入待评价。'
+  $('applyTiers').disabled=!ok
+ }
+ function resize(n){
+  while(draft.length>n)removed.push(draft.pop())
+  while(draft.length<n){
+   let num=draft.length+1
+   while(draft.some(t=>t.name==='栏目 '+num))num++
+   draft.push(removed.pop()||{name:'栏目 '+num})
+  }
+  draw(n-1)
+ }
+ function draw(focus){
+  count.value=draft.length
+  $('appendTier').disabled=draft.length>=maxTiers
+  list.replaceChildren()
+  draft.forEach((t,i)=>{
+   const line=document.createElement('div')
+   line.className='tierLine'
+   line.innerHTML='<i></i><input maxlength="16" aria-label="第 '+(i+1)+' 栏名称"><small></small><button title="上移">↑</button><button title="下移">↓</button><button title="删除栏目">−</button>'
+   line.firstChild.style.background=palette[i%palette.length]
+   const input=line.querySelector('input')
+   input.value=t.name
+   input.oninput=()=>{t.name=input.value;validate()}
+   line.querySelector('small').textContent=(state.rows[t.index]?.length||0)+' 部'
+   const [up,down,del]=line.querySelectorAll('button')
+   up.disabled=i===0;down.disabled=i===draft.length-1;del.disabled=draft.length===1
+   function shift(to){draft.splice(i,1);draft.splice(to,0,t);draw(to)}
+   up.onclick=()=>shift(i-1);down.onclick=()=>shift(i+1)
+   del.onclick=()=>{removed.push(draft.splice(i,1)[0]);draw()}
+   list.append(line)
+  })
+  validate()
+  if(focus!=null){const field=list.children[focus].querySelector('input');field.focus();field.select()}
+ }
+ count.onchange=()=>resize(Number(count.value))
+ $('appendTier').onclick=()=>resize(draft.length+1)
+ $('restoreTiers').onclick=()=>{resize(defaults.length);defaults.forEach((name,i)=>draft[i].name=name);draw(0)}
+ $('applyTiers').onclick=()=>{
+  const names=draft.map(t=>t.name.trim())
+  if(!validTiers(names))return
+  const keep=new Set(draft.map(t=>t.index))
+  const pending=state.rows.at(-1).concat(state.rows.slice(0,-1).filter((_,i)=>!keep.has(i)).flat())
+  dest=null
+  change(()=>{state.rows=[...draft.map(t=>state.rows[t.index]||[]),pending];state.tiers=names})
+  $('modal').close()
+ }
+ draw(focusIndex)
+}
+$('tiers').onclick=()=>editTiers()
+let historyList=[],source='bg',drag=null,found=[],timer,seq=0,offset=0
 function toast(s){$('toast').textContent=s;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,2600)}
 function change(fn){historyList.push(structuredClone(state));if(historyList.length>40)historyList.shift();fn();render()}
 function locate(x){return state.rows.findIndex(r=>r.some(y=>y.id===x.id))}
@@ -134,20 +219,32 @@ function card(x,lib){
 function setDest(i){dest=i;$('target').textContent='加入'+labels[i]+' ▾'}
 $('target').onclick=()=>{dialog('添加到','');labels.forEach((l,i)=>{let b=document.createElement('button');b.textContent=l;b.onclick=()=>{setDest(i);$('modal').close()};$('modal').append(b)})}
 function render(){
+ const names=[...state.tiers,'待评价']
+ if(dest===null||names.some((s,i)=>labels[i]!==s)||names.length!==labels.length)dest=state.tiers.length
+ labels=names
+ colors=[...state.tiers.map((_,i)=>palette[i%palette.length]),'#ddd']
+ setDest(dest)
  const position=window.scrollY
  $('heading').textContent=state.title;$('names').checked=state.names
  $('board').replaceChildren();$('tray').replaceChildren()
  state.rows.forEach((r,i)=>{
  let z=document.createElement('div');z.className='zone'
- if(i===5)$('tray').append(z)
- else{let row=document.createElement('div');row.className='row';row.innerHTML='<div class="rank" style="background:'+colors[i]+'">'+labels[i]+'</div>';row.append(z);$('board').append(row)}
+ if(i===state.tiers.length)$('tray').append(z)
+ else{
+  const row=document.createElement('div'),rank=document.createElement('button')
+  row.className='row';rank.className='rank';rank.textContent=labels[i]
+  rank.style.background=colors[i];rank.style.color='#161719';rank.title='编辑栏目'
+  if(labels[i].length>4)rank.style.fontSize='14px'
+  rank.onclick=()=>editTiers(i)
+  row.append(rank,z);$('board').append(row)
+ }
  z.append(...r.map(x=>card(x,false)))
  z.onclick=e=>{if(e.target===z&&!r.length){$('query').focus();$('library').scrollIntoView({block:'nearest'})}}
  z.ondragover=e=>{e.preventDefault();z.classList.add('over')}
  z.ondragleave=e=>{if(!z.contains(e.relatedTarget))z.classList.remove('over')}
  z.ondrop=e=>{e.preventDefault();z.classList.remove('over');let b=e.target.closest('.card');if(b&&e.clientX>b.getBoundingClientRect().left+b.offsetWidth/2)b=b.nextElementSibling;const item=drag;endDrag();if(item)move(item,i,b?.dataset.id)}
  })
- $('stats').innerHTML='已评价 <b>'+state.rows.slice(0,5).flat().length+'</b> 部';$('count').textContent=state.rows[5].length+' 部'
+ $('stats').innerHTML='已评价 <b>'+state.rows.slice(0,-1).flat().length+'</b> 部';$('count').textContent=state.rows.at(-1).length+' 部'
  $('clearBoard').disabled=!state.rows.some(row=>row.length)
  $('undo').disabled=!historyList.length;$('undo').style.opacity=historyList.length?1:.45
  // Keep the results list, focus and scroll offset intact after each move.
@@ -194,8 +291,9 @@ $('settings').onclick=()=>{
  $('restore').onclick=()=>$('file').click()
  $('file').onchange=async()=>{
  try{let data=JSON.parse(await $('file').files[0].text())
- if(typeof data.title!=='string'||data.rows.length!==6||!data.rows.every(r=>Array.isArray(r)&&r.every(x=>typeof x.name==='string'&&typeof x.id==='string'&&/^(\/cover\/l\/|https:\/\/image\.tmdb\.org\/t\/p\/w342\/)[\w./-]+$/.test(x.pic))))throw Error()
- change(()=>state=data);$('modal').close()}catch{alert('备份文件格式错误')}
+ data.tiers??=defaults.slice()
+ if(!validTiers(data.tiers)||typeof data.title!=='string'||data.rows.length!==data.tiers.length+1||!data.rows.every(r=>Array.isArray(r)&&r.every(x=>typeof x.name==='string'&&typeof x.id==='string'&&/^(\/cover\/l\/|https:\/\/image\.tmdb\.org\/t\/p\/w342\/)[\w./-]+$/.test(x.pic))))throw Error()
+ dest=null;change(()=>state=data);$('modal').close()}catch{alert('备份文件格式错误')}
  }
 }
 const sharedSearch = 'https://worksladder-search.ryogoyamamoto06.workers.dev'
@@ -394,7 +492,7 @@ function exportLayout(rows,names,columns,balance){
  return {width,height,scale,step,lines,heights}
 }
 $('save').onclick=()=>{
- const rows=state.rows.slice(0,5)
+ const rows=state.rows.slice(0,-1)
  if(!rows.some(r=>r.length))return toast('先将作品加入任一等级')
  dialog('导出 PNG',`
   <label class="flex" style="margin:18px 0"><span class="grow">每排最多</span><select id="columns"></select></label>
@@ -414,7 +512,7 @@ $('save').onclick=()=>{
   $('confirmExport').disabled=tooTall
   $('distribution').innerHTML=layout.lines.map((line,i)=>{
    const summary=line.length<=6?line.join(' + '):line.length+' 排，末排 '+line.at(-1)
-   return '<div class="flex" style="margin:7px 0"><b style="background:'+colors[i]+';color:#161719;padding:5px;width:68px;text-align:center;border-radius:5px">'+labels[i]+'</b><span class="grow">'+summary+' 张</span><small>'+rows[i].length+' 部</small></div>'
+   return '<div class="flex" style="margin:7px 0"><b style="background:'+colors[i]+';color:#161719;padding:5px;width:68px;text-align:center;border-radius:5px">'+labels[i].replaceAll('&','&amp;').replaceAll('<','&lt;')+'</b><span class="grow">'+summary+' 张</span><small>'+rows[i].length+' 部</small></div>'
   }).join('')
  }
  select.onchange=balance.onchange=preview
@@ -430,7 +528,7 @@ async function exportPNG(columns,balance){
 
  const accent=getComputedStyle(document.body).getPropertyValue('--cyan').trim()
  const day=lightMode(),ink=day?'#132c34':'white'
- let data=structuredClone(state),rows=data.rows.slice(0,5),button=$('save'),old=button.innerHTML
+ let data=structuredClone(state),rows=data.rows.slice(0,-1),button=$('save'),old=button.innerHTML
  if(!rows.flat().length)return toast('先将作品加入任一等级')
  button.disabled=true;button.textContent='生成中…'
  try{
@@ -444,7 +542,10 @@ async function exportPNG(columns,balance){
  label(data.title,40,80,64,ink,1540,'left');label(rows.flat().length+' 部',1740,80,36,accent,154)
  let y=152
  rows.forEach((r,i)=>{
- g.fillStyle=day?'white':'#192329';g.fillRect(34,y,1792,h[i]);g.fillStyle=colors[i];g.fillRect(34,y,180,h[i]);label(labels[i],124,y+h[i]/2,44,'#161719',170)
+ g.fillStyle=day?'white':'#192329';g.fillRect(34,y,1792,h[i]);g.fillStyle=colors[i];g.fillRect(34,y,180,h[i]);const chars=Array.from(data.tiers[i])
+ const parts=chars.length<=4?[data.tiers[i]]:chars.join('').match(/.{1,4}/gu)||[data.tiers[i]]
+ const size=Math.min(44,(h[i]-12)/parts.length/1.2)
+ parts.forEach((part,k)=>label(part,124,y+h[i]/2+(k-(parts.length-1)/2)*size*1.2,size,'#161719',166))
  g.save()
  g.translate(220,y)
  g.scale(scale,scale)
