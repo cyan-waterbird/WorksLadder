@@ -62,6 +62,7 @@ dialog button:disabled{opacity:.4;cursor:default}
 #area{background:transparent;border:1px solid var(--line);padding:9px;font-size:13px}
 #more{width:100%;margin-top:10px}
 [hidden]{display:none!important}
+#sortNote:not([hidden]){display:block}
 </style>
 <header><nav><div class="mark"></div><div class="brand">WorksLadder</div><small>影阶</small><div class="grow"></div><small id="saved"></small><button id="theme"></button><button id="settings" title="设置与备份" data-icon="settings"></button><button class="accent" id="save" data-icon="download">导出 PNG</button></nav></header>
 <main><section><div class="flex"><h1 class="title" id="heading"></h1><button class="plain" title="修改标题" id="edit" data-icon="pen"></button><button id="tiers">编辑栏目</button></div>
@@ -72,10 +73,10 @@ dialog button:disabled{opacity:.4;cursor:default}
 <div class="flex filters"><select aria-label="作品类型" id="kind"><option value="anime">动画</option><option value="comic">漫画</option></select><label id="only" hidden><input type="checkbox" id="first"> 只看第 1 卷</label></div>
 <div class="flex filters"><label><input type="checkbox" id="fuzzy"> AI 模糊搜索</label><small class="grow" id="mode"></small></div>
 <form id="searchForm"><input id="query" type="search" placeholder="搜索动画名称…" maxlength="100"><button class="accent" title="搜索" data-icon="search"></button></form>
-<div id="refine"><select id="order" aria-label="搜索结果排序"><option value="relevance">相关度</option><option value="new">年份 ↓ 新到旧</option><option value="old">年份 ↑ 旧到新</option></select><input id="year" form="searchForm" aria-label="年份或年份范围" placeholder="年份 2020-2025" title="例如 2024 或 2020-2025" maxlength="15"><button id="clearYear" class="plain" title="清除年份" hidden>✕</button></div>
+<div id="refine"><select id="order" aria-label="搜索结果排序"><option value="relevance">相关度</option><option value="score">评分 ↓ 平均分</option><option value="votes">热度 ↓ 评分人数</option><option value="new">年份 ↓ 新到旧</option><option value="old">年份 ↑ 旧到新</option></select><input id="year" form="searchForm" aria-label="年份或年份范围" placeholder="年份 2020-2025" title="例如 2024 或 2020-2025" maxlength="15"><button id="clearYear" class="plain" title="清除年份" hidden>✕</button></div>
 <div class="flex" style="margin-top:8px"><input id="area" form="searchForm" maxlength="60" aria-label="作品产地" placeholder="输入国家或地区（可选）"><button class="plain" id="clearArea" title="清除地区" hidden>✕</button></div>
 <div hidden id="match" style="margin-top:10px;overflow-wrap:anywhere"><small id="guess"></small> <button class="plain" id="original">按原词搜</button></div>
-<select hidden id="series" aria-label="选择漫画系列"></select><div class="flex section"><small id="caption"></small><div class="grow"></div><button class="plain" id="reset" data-icon="refresh">换一批</button></div><div id="msg"></div><div id="results"></div><button id="more" hidden>加载更多</button></aside></main>
+<select hidden id="series" aria-label="选择漫画系列"></select><div class="flex section"><small id="caption"></small><div class="grow"></div><button class="plain" id="reset" data-icon="refresh">换一批</button></div><small id="sortNote" hidden style="margin-bottom:8px"></small><div id="msg"></div><div id="results"></div><button id="more" hidden>加载更多</button></aside></main>
 <dialog id="modal"></dialog><div id="toast" hidden></div>
 <script>
 const $=id=>document.getElementById(id)
@@ -384,13 +385,13 @@ $('results').addEventListener('scroll',()=>{
 async function tmdb(request){
  const {query:q,page,area}=request
  const type=$('kind').value
- const endpoint=sharedSearch+'/tmdb?'+new URLSearchParams({type,q,from,to,page,area})
+ const endpoint=sharedSearch+'/tmdb?'+new URLSearchParams({type,q,from,to,page,area,order:request.metric})
  const res=await fetch(endpoint)
  if(res.status===429)throw Error('搜索频率过高，请稍后再试。')
  if(!res.ok)throw Error('TMDB 全站搜索暂时不可用，请稍后重试。')
  const data=await res.json()
  request.more=data.more
- return data.results.filter(x=>x.poster_path&&x.media_type!=='person').map(x=>({kind:type==='movie'?'电影':'剧集',id:type+x.id,name:x.title||x.name,year:(x.release_date||x.first_air_date||'').slice(0,4),pic:'https://image.tmdb.org/t/p/w342'+x.poster_path}))
+ return data.results.filter(x=>x.poster_path&&x.media_type!=='person').map(x=>({kind:type==='movie'?'电影':'剧集',id:type+x.id,score:x.vote_average,votes:x.vote_count,name:x.title||x.name,year:(x.release_date||x.first_air_date||'').slice(0,4),pic:'https://image.tmdb.org/t/p/w342'+x.poster_path}))
 }
 const popular=[{"id": "b400602", "name": "葬送的芙莉莲", "year": "2023", "pic": "/cover/l/13/c5/400602_ZI8Y9.jpg"}, {"id": "b253", "name": "星际牛仔", "year": "1998", "pic": "/cover/l/c2/4c/253_jJJj9.jpg"}, {"id": "b160209", "name": "你的名字。", "year": "2016", "pic": "/cover/l/20/15/160209_2UzU8.jpg"}, {"id": "b328609", "name": "孤独摇滚！", "year": "2022", "pic": "/cover/l/e2/e7/328609_2EHLJ.jpg"}, {"id": "b373247", "name": "无职转生 第二季 ～到了异世界就拿出真本事～", "year": "2023", "pic": "/cover/l/cf/55/373247_aBFR1.jpg"}, {"id": "b302", "name": "龙猫", "year": "1988", "pic": "/cover/l/57/7b/302_VYbvw.jpg"}, {"id": "b876", "name": "CLANNAD 〜AFTER STORY〜", "year": "2008", "pic": "/cover/l/67/d1/876_dCfrd.jpg"}, {"id": "b285776", "name": "异度侵入", "year": "2020", "pic": "/cover/l/73/90/285776_57c5p.jpg"}, {"id": "b9717", "name": "魔法少女小圆", "year": "2011", "pic": "/cover/l/cb/57/9717_sAVag.jpg"}, {"id": "b326", "name": "攻壳机动队 S.A.C. 2nd GIG", "year": "2004", "pic": "/cover/l/a6/66/326_D8wjw.jpg"}, {"id": "b265", "name": "新世纪福音战士", "year": "1995", "pic": "/cover/l/e5/69/265_Z5Uou.jpg"}]
 const remote=pic=>pic.startsWith('/cover/')?'https://lain.bgm.tv/r/400/pic'+pic:pic
@@ -400,14 +401,14 @@ const volume=x=>{
  return number?Number(number[1]):null
 }
 function entry(x,kind,name){
- return {id:'b'+x.id,name:name||x.name_cn||x.name,kind,year:(x.date||'').slice(0,4),pic:'/cover/'+x.images.common.split('/cover/').pop()}
+ return {id:'b'+x.id,score:x.rating?.score,votes:x.rating?.total,name:name||x.name_cn||x.name,kind,year:(x.date||'').slice(0,4),pic:'/cover/'+x.images.common.split('/cover/').pop()}
 }
 let books=[],bookQuery='',volumes=new Map(),bookMore=false
 async function bgSearch(request){
  const {id,page,area}=request
  const manga=comic(),only=$('first').checked,select=$('series')
  const q=request.query.replace(/^《(.+)》$/,'$1')
- const featured=!manga&&!q&&!from&&!area
+ const featured=!manga&&!q&&!from&&!area&&!request.metric
  if(featured&&page===1){request.more=true;return popular}
  const filter={type:[manga?1:2]}
  if(from&&(!manga||!q))filter.air_date=['>='+from+'-01-01','<='+to+'-12-31']
@@ -416,7 +417,7 @@ async function bgSearch(request){
  const key=JSON.stringify([q,area])
  let items=books
  if(!manga||!q||key!==bookQuery||page>1){
-  const res=await fetch('https://api.bgm.tv/v0/search/subjects?limit='+size+'&offset='+skip,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({keyword:q,filter,sort:q?'match':'rank'}),signal:AbortSignal.timeout(14000)})
+  const res=await fetch('https://api.bgm.tv/v0/search/subjects?limit='+size+'&offset='+skip,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({keyword:q,filter,sort:q?'match':request.metric==='score'?'score':request.metric==='votes'?'heat':'rank'}),signal:AbortSignal.timeout(14000)})
   if(!res.ok)throw Error()
   const data=await res.json()
   if(id!==seq)return []
@@ -444,8 +445,8 @@ async function bgSearch(request){
  const list=singles.filter(x=>!only||volume(x)===1).sort((a,b)=>(volume(a)??999)-(volume(b)??999))
  if(from||$('order').value!=='relevance'){
   if(id!==seq)return []
-  $('msg').textContent='正在查询单行本出版年份…'
-  await volumeDates(only?list.slice(0,1):list,id)
+  $('msg').textContent='正在查询单行本信息…'
+  await volumeInfo(only?list.slice(0,1):list,id)
  }
  const cards=list.map(x=>{
   const n=volume(x),label=n?'第 '+n+' 卷':'漫画'
@@ -520,13 +521,20 @@ $('fuzzy').onchange=()=>{
 }
 $('original').onclick=()=>load(true)
 let from='',to='',pool=null
-const dates=new Map()
+const metadata=new Map()
+function selectedMetric(){
+ const key=$('order').value
+ return key==='score'||key==='votes'?key:''
+}
 function displayMatches(append=false){
  if(!pool)return
  const {list,query}=pool
  const sorted=list.filter(x=>!(from||to)||(Number(x.year)>0&&(!from||x.year>=from)&&(!to||x.year<=to)))
  const order=$('order').value
- if(order!=='relevance')sorted.sort((a,b)=>{
+ if(selectedMetric()){
+  const value=x=>Number.isFinite(x[order])&&(order!=='score'||x.votes>0)?x[order]:-1
+  sorted.sort((a,b)=>value(b)-value(a)||(order==='score'?(b.votes||0)-(a.votes||0):0))
+ }else if(order!=='relevance')sorted.sort((a,b)=>{
   if(!+a.year||!+b.year)return Boolean(+b.year)-Boolean(+a.year)
   return (a.year-b.year)*(order==='new'?-1:1)
  })
@@ -536,26 +544,29 @@ function displayMatches(append=false){
  if(append&&order==='relevance')r.append(...found.slice(r.children.length).map(x=>card(x,true)))
  else showCards()
  r.scrollTop=top
+ $('sortNote').hidden=!selectedMetric()
+ $('sortNote').textContent=order==='votes'?'已加载结果按评分人数从多到少排列':'已加载结果按平均分从高到低排列'
  $('more').hidden=!pool.more
  $('more').textContent='加载更多 · 已显示 '+found.length+' 部'
 }
-async function volumeDates(items,id){
- const pending=items.filter(x=>!x.date&&!dates.has(x.id))
+async function volumeInfo(items,id){
+ const pending=items.filter(x=>(!x.date||!x.rating)&&!metadata.has(x.id))
  async function next(){
   while(pending.length&&id===seq){
    const x=pending.shift()
    try{
     const res=await fetch('https://api.bgm.tv/v0/subjects/'+x.id,{signal:AbortSignal.timeout(5000)})
-    if(res.ok)dates.set(x.id,(await res.json()).date||'')
+    if(res.ok){const {date,rating}=await res.json();metadata.set(x.id,{date,rating})}
     if(res.status===429)pending.length=0
    }catch{}
   }
  }
  await Promise.all([next(),next(),next()])
- for(const x of items)if(!x.date)x.date=dates.get(x.id)||''
+ for(const x of items)if(metadata.has(x.id))Object.assign(x,metadata.get(x.id))
 }
 $('order').onchange=()=>{
- if(comic()&&pool?.list.some(x=>!x.year)&&$('order').value!=='relevance')load()
+ if(!pool||(!pool.query&&pool.metric!==selectedMetric())||
+    (comic()&&pool.list.some(x=>!x.year||x.votes==null)&&$('order').value!=='relevance'))load()
  else displayMatches()
 }
 $('clearYear').onclick=()=>{$('year').value='';load()}
@@ -566,6 +577,7 @@ async function load(raw=false){
 
  let id=++seq,q=$('query').value.trim();$('series').hidden=true;found=[];showCards();$('msg').textContent='加载中…'
  pool=null
+ $('sortNote').hidden=true
  $('more').hidden=true;$('more').disabled=false
  const area=areaCode($('area').value)
  $('clearArea').hidden=!$('area').value
@@ -600,7 +612,7 @@ async function load(raw=false){
   }
  }
  $('msg').textContent='加载中…'
- const page={id,page:1,area,query:q,more:false}
+ const page={id,page:1,area,query:q,more:false,metric:selectedMetric()}
  const list=source==='tm'?await tmdb(page):await bgSearch(page)
  if(id!==seq)return
  pool={...page,list}
