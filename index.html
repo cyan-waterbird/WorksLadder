@@ -1,4 +1,10 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WorksLadder · 影阶</title>
+<script>
+const systemLight=matchMedia('(prefers-color-scheme: light)')
+let preference=localStorage.wlTheme||'auto'
+function lightMode(){return preference==='auto'?systemLight.matches:preference==='light'}
+document.documentElement.classList.toggle('day',lightMode())
+</script>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#101113;color:#f6f6f7;font:14px Arial,"PingFang SC","Microsoft YaHei",sans-serif;--lime:#c2fa68;--line:#313236;--muted:#a4a5ad}button,input{font:inherit;color:inherit;border:0;border-radius:9px;background:#2a2b30;padding:10px 15px}button{cursor:pointer;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:7px}button:hover{filter:brightness(1.2)}.accent{background:var(--lime);color:#161914}svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
 header{border-bottom:1px solid var(--line)}nav,main{max-width:1440px;margin:auto;padding:0 4vw}nav,.flex{display:flex;align-items:center;gap:12px}nav{height:72px}.brand{font-size:22px;font-weight:900;letter-spacing:1px}.mark{width:33px;height:29px;transform:skew(-14deg);background:linear-gradient(var(--lime) 25%,transparent 25% 37%,var(--lime) 37% 63%,transparent 63% 75%,var(--lime) 75%);clip-path:polygon(0 0,100% 0,100% 25%,80% 25%,80% 65%,60% 65%,60% 100%,0 100%)}.grow{flex:1}.quiet,small{color:var(--muted)}small{font-size:13px}.plain{background:transparent;padding:6px;color:var(--muted)}.plain:hover{color:white}
@@ -15,8 +21,29 @@ select{background:#292b30;color:white;border:1px solid #41434a;border-radius:8px
 #clearBoard:enabled{color:#ff9698}#clearBoard:disabled{opacity:.45;cursor:default}
 .info{flex-wrap:wrap;row-gap:4px}
 @media(max-width:420px){.info{gap:4px}.info .plain{padding:9px 4px}#undo svg{display:none}}
+
+:root{color-scheme:dark}
+:root.day{color-scheme:light}
+.day body{background:#f4f6f3;color:#19251e;--muted:#52615a;--line:#d9e1da;--lime:#357329}
+.day :is(header,aside,dialog,.row){background:white;color:#19251e}
+.day .row{box-shadow:0 1px 4px #183a2512}
+.day :is(button:not(.plain,.card,.accent),select,dialog input,.tabs){background:#eaf0e9;color:#233928;border-color:var(--line)}
+.day .tabs .active,.day .accent,.day #toast{background:#285f32;color:white}
+.day form{background:white;border-color:#bccbc0}
+.day form:focus-within{border-color:var(--lime)}
+.day :is(p,#msg,input::placeholder){color:var(--muted)}
+.day .plain:hover{color:#20392b}
+.day .zone:empty{background:radial-gradient(#dfe6df 1px,transparent 1px) center/13px 13px}
+.day .zone:empty:after,.day .tray .zone{border-color:#9eb0a3;color:#52615a}
+.day .zone.over{background:#e4f5dc}
+.day .card i{color:white}
+.day .card.added i,.day .card:hover i{background:#285f32}
+.day #clearBoard:enabled{color:#ae3131}
+#theme{padding:10px}
+#appearance{display:flex;align-items:center;justify-content:space-between;margin-top:16px}
+@media(max-width:355px){nav .mark{display:none}nav button{padding:7px}nav{gap:4px}}
 </style>
-<header><nav><div class="mark"></div><div class="brand">WorksLadder</div><small>影阶</small><div class="grow"></div><small id="saved"></small><button id="settings" title="设置与备份" data-icon="settings"></button><button class="accent" id="save" data-icon="download">导出 PNG</button></nav></header>
+<header><nav><div class="mark"></div><div class="brand">WorksLadder</div><small>影阶</small><div class="grow"></div><small id="saved"></small><button id="theme"></button><button id="settings" title="设置与备份" data-icon="settings"></button><button class="accent" id="save" data-icon="download">导出 PNG</button></nav></header>
 <main><section><div class="flex"><h1 class="title" id="heading"></h1><button class="plain" title="修改标题" id="edit" data-icon="pen"></button></div>
 <div class="flex info"><span id="stats"></span><div class="grow"></div><label><input type="checkbox" id="names"> 显示片名</label><button id="undo" title="撤销" class="plain" data-icon="undo">撤销</button><button id="clearBoard" class="plain" title="清空所有等级和待评价作品，可撤销">重置榜单</button></div>
 <div id="board"></div><div class="tray"><div class="flex"><h2>待评价</h2><small id="count"></small><div class="grow"></div><small class="desktop">拖动排序 · 点击海报调整等级</small></div><div id="tray"></div></div></section>
@@ -30,7 +57,9 @@ select{background:#292b30;color:white;border:1px solid #41434a;border-radius:8px
 <dialog id="modal"></dialog><div id="toast" hidden></div>
 <script>
 const $=id=>document.getElementById(id)
-const paths={pen:'M4 16L16 4Q18 2 20 4T20 8L8 20L3 21Z M14 6L18 10',settings:'M3 7H8M12 7H21M3 17H14M18 17H21M8 7a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M14 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',download:'M12 3V15M7 10L12 15L17 10M4 15V21H20V15',undo:'M9 5L3 11L9 17M3 11H14Q21 11 21 19',search:'M17 10a7 7 0 1 0 -14 0a7 7 0 1 0 14 0M15 15L21 21',refresh:'M21 11A9 9 0 1 0 19 18M21 4V11H14',film:'M3 4H21V20H3ZM7 4V20M17 4V20M3 9H7M3 15H7M17 9H21M17 15H21'}
+const paths={
+ sun:'M16 12a4 4 0 1 0 -8 0a4 4 0 1 0 8 0M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5',
+ moon:'M21 13A9 9 0 1 1 11 3A8 8 0 0 0 21 13Z',pen:'M4 16L16 4Q18 2 20 4T20 8L8 20L3 21Z M14 6L18 10',settings:'M3 7H8M12 7H21M3 17H14M18 17H21M8 7a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M14 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',download:'M12 3V15M7 10L12 15L17 10M4 15V21H20V15',undo:'M9 5L3 11L9 17M3 11H14Q21 11 21 19',search:'M17 10a7 7 0 1 0 -14 0a7 7 0 1 0 14 0M15 15L21 21',refresh:'M21 11A9 9 0 1 0 19 18M21 4V11H14',film:'M3 4H21V20H3ZM7 4V20M17 4V20M3 9H7M3 15H7M17 9H21M17 15H21'}
 const icon=k=>'<svg viewBox="0 0 24 24"><path d="'+paths[k]+'"/></svg>'
 document.querySelectorAll('[data-icon]').forEach(b=>b.innerHTML=icon(b.dataset.icon)+b.innerHTML)
 $('libTitle').innerHTML=icon('film')+'作品库'
@@ -95,8 +124,23 @@ $('edit').onclick=()=>{
  dialog('修改标题','<form id="rename"><input maxlength="60" required id="newTitle"><button class="accent" style="white-space:nowrap">保存</button></form>')
  $('newTitle').value=state.title;$('newTitle').select();$('rename').onsubmit=e=>{e.preventDefault();if($('newTitle').value.trim())change(()=>state.title=$('newTitle').value.trim());$('modal').close()}
 }
+function applyTheme(mode){
+ preference=mode
+ localStorage.wlTheme=mode
+ const day=lightMode()
+ document.documentElement.classList.toggle('day',day)
+ const button=$('theme')
+ button.innerHTML=icon(day?'moon':'sun')
+ button.title=day?'切换至夜间模式':'切换至日间模式'
+ button.setAttribute('aria-label',button.title)
+}
+$('theme').onclick=()=>applyTheme(lightMode()?'dark':'light')
+systemLight.onchange=()=>{if(preference==='auto')applyTheme('auto')}
+applyTheme(preference)
 $('settings').onclick=()=>{
- dialog('设置与备份','<p>TMDB 全站搜索已启用，无需个人密钥。</p><hr><button id="backup">备份榜单</button><button id="restore">恢复备份</button><input hidden type="file" id="file" accept=".json"><p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>')
+ dialog('设置与备份','<label id="appearance">外观模式<select id="modeSelect"><option value="auto">跟随系统</option><option value="light">日间模式</option><option value="dark">夜间模式</option></select></label><p>TMDB 全站搜索已启用，无需个人密钥。</p><hr><button id="backup">备份榜单</button><button id="restore">恢复备份</button><input hidden type="file" id="file" accept=".json"><p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>')
+ $('modeSelect').value=preference
+ $('modeSelect').onchange=e=>applyTheme(e.target.value)
  $('backup').onclick=()=>download(new Blob([JSON.stringify(state)],{type:'application/json'}),'json')
  $('restore').onclick=()=>$('file').click()
  $('file').onchange=async()=>{
@@ -288,6 +332,7 @@ function download(blob,ext){
  let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=state.title+'.'+ext;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
 }
 $('save').onclick=async()=>{
+ const day=lightMode(),ink=day?'#19251e':'white'
  let data=structuredClone(state),rows=data.rows.slice(0,5),button=$('save'),old=button.innerHTML
  if(!rows.flat().length)return toast('先将作品加入任一等级')
  button.disabled=true;button.textContent='生成中…'
@@ -297,17 +342,17 @@ $('save').onclick=async()=>{
  let step=data.names?340:296,h=rows.map(r=>Math.max(1,Math.ceil(r.length/8))*step+12)
  let c=document.createElement('canvas');c.width=1860;c.height=184+h.reduce((a,b)=>a+b+10,0)
  if(c.height>30000)throw Error()
- let g=c.getContext('2d');g.fillStyle='#101113';g.fillRect(0,0,c.width,c.height)
+ let g=c.getContext('2d');g.fillStyle=day?'#f4f6f3':'#101113';g.fillRect(0,0,c.width,c.height)
  function label(s,x,y,size,color,w,align='center'){g.fillStyle=color;g.textAlign=align;g.textBaseline='middle';g.font='bold '+size+'px sans-serif';g.fillText(s,x,y,w)}
- label(data.title,40,80,64,'white',1540,'left');label(rows.flat().length+' 部',1740,80,36,'#c2fa68',154)
+ label(data.title,40,80,64,ink,1540,'left');label(rows.flat().length+' 部',1740,80,36,day?'#357329':'#c2fa68',154)
  let y=152
  rows.forEach((r,i)=>{
- g.fillStyle='#1b1c20';g.fillRect(34,y,1792,h[i]);g.fillStyle=colors[i];g.fillRect(34,y,180,h[i]);label(labels[i],124,y+h[i]/2,44,'#161719',170)
+ g.fillStyle=day?'white':'#1b1c20';g.fillRect(34,y,1792,h[i]);g.fillStyle=colors[i];g.fillRect(34,y,180,h[i]);label(labels[i],124,y+h[i]/2,44,'#161719',170)
  r.forEach((x,j)=>{
  let a=228+j%8*200,b=y+12+Math.floor(j/8)*step,img=images.get(x.id)
  if(img){let w=Math.min(img.width,img.height*2/3),height=w*1.5;g.drawImage(img,(img.width-w)/2,(img.height-height)/2,w,height,a,b,188,282)}
- else label(x.name,a+94,b+140,24,'white',182)
- if(data.names)label(x.name.length>8?x.name.slice(0,7)+'…':x.name,a+94,b+308,23,'white',186)
+ else label(x.name,a+94,b+140,24,ink,182)
+ if(data.names)label(x.name.length>8?x.name.slice(0,7)+'…':x.name,a+94,b+308,23,ink,186)
  });y+=h[i]+10
  })
  let blob=await new Promise(resolve=>c.toBlob(resolve));if(!blob)throw Error()
