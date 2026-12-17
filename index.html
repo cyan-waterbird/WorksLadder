@@ -55,6 +55,10 @@ dialog button:disabled{opacity:.4;cursor:default}
 #tierHint{font-size:13px}
 #target{max-width:65%;overflow-wrap:anywhere}
 #distribution b,dialog button{overflow-wrap:anywhere;max-width:100%}
+#refine{display:flex;gap:6px;margin-top:10px;align-items:center}
+#refine select{font-size:13px;max-width:48%}
+#year{font-size:13px;min-width:0;padding:10px 6px;background:transparent;border:1px solid var(--line)}
+#clearYear{padding:6px}
 </style>
 <header><nav><div class="mark"></div><div class="brand">WorksLadder</div><small>影阶</small><div class="grow"></div><small id="saved"></small><button id="theme"></button><button id="settings" title="设置与备份" data-icon="settings"></button><button class="accent" id="save" data-icon="download">导出 PNG</button></nav></header>
 <main><section><div class="flex"><h1 class="title" id="heading"></h1><button class="plain" title="修改标题" id="edit" data-icon="pen"></button><button id="tiers">编辑栏目</button></div>
@@ -64,7 +68,8 @@ dialog button:disabled{opacity:.4;cursor:default}
 <div class="tabs flex"><button id="bg" class="active"><i class="dot"></i>Bangumi</button><button id="tm"><i class="dot" style="background:#47c6dc"></i>TMDB</button></div>
 <div class="flex filters"><select aria-label="作品类型" id="kind"><option value="anime">动画</option><option value="comic">漫画</option></select><label id="only" hidden><input type="checkbox" id="first"> 只看第 1 卷</label></div>
 <div class="flex filters"><label><input type="checkbox" id="fuzzy"> AI 模糊搜索</label><small class="grow" id="mode"></small></div>
-<form><input id="query" type="search" placeholder="搜索动画名称…" maxlength="100"><button class="accent" title="搜索" data-icon="search"></button></form>
+<form id="searchForm"><input id="query" type="search" placeholder="搜索动画名称…" maxlength="100"><button class="accent" title="搜索" data-icon="search"></button></form>
+<div id="refine"><select id="order" aria-label="搜索结果排序"><option value="relevance">相关度</option><option value="new">年份 ↓ 新到旧</option><option value="old">年份 ↑ 旧到新</option></select><input id="year" form="searchForm" aria-label="年份或年份范围" placeholder="年份 2020-2025" title="例如 2024 或 2020-2025" maxlength="15"><button id="clearYear" class="plain" title="清除年份" hidden>✕</button></div>
 <div hidden id="match" style="margin-top:10px;overflow-wrap:anywhere"><small id="guess"></small> <button class="plain" id="original">按原词搜</button></div>
 <select hidden id="series" aria-label="选择漫画系列"></select><div class="flex section"><small id="caption"></small><div class="grow"></div><button class="plain" id="reset" data-icon="refresh">换一批</button></div><div id="msg"></div><div id="results"></div></aside></main>
 <dialog id="modal"></dialog><div id="toast" hidden></div>
@@ -300,7 +305,7 @@ const sharedSearch = 'https://worksladder-search.ryogoyamamoto06.workers.dev'
 const official = 'https://cyan-waterbird.github.io/WorksLadder/?v=cyan1'
 async function tmdb(q){
  const type=$('kind').value
- const endpoint=sharedSearch+'/tmdb?'+new URLSearchParams({type,q})
+ const endpoint=sharedSearch+'/tmdb?'+new URLSearchParams({type,q,from,to})
  const res=await fetch(endpoint)
  if(res.status===429)throw Error('搜索频率过高，请稍后再试。')
  if(!res.ok)throw Error('TMDB 全站搜索暂时不可用，请稍后重试。')
@@ -319,16 +324,20 @@ function entry(x,kind,name){
 let books=[],bookQuery='',volumes=new Map()
 async function bgSearch(q,id){
  const manga=comic(),only=$('first').checked,select=$('series')
- if(!q)return manga?[]:popular
+ if(!q&&!from)return manga?[]:popular
+ const dated=from&&(!manga||!q)
+ const filter={type:[manga?1:2]}
+ if(dated)filter.air_date=['>='+from+'-01-01','<='+to+'-12-31']
  if(manga)q=q.replace(/^《(.+)》$/,'$1')
  let items=books
- if(!manga||bookQuery!==q){
+ if(!manga||!q||bookQuery!==q){
   try{
-   const res=await fetch('https://api.bgm.tv/v0/search/subjects?limit='+(manga?40:18),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({keyword:q,filter:{type:[manga?1:2]}}),signal:AbortSignal.timeout(14000)})
+   const res=await fetch('https://api.bgm.tv/v0/search/subjects?limit='+(manga?40:18),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({keyword:q,filter,sort:q?'match':'rank'}),signal:AbortSignal.timeout(14000)})
    items=(await res.json()).data
   }catch(e){if(manga)throw e;return (await fetch('/search?q='+encodeURIComponent(q))).json()}
   if(id!==seq)return []
   if(!manga)return items.filter(x=>x.images?.common).map(x=>entry(x,x.platform||'动画'))
+  if(!q)return items.filter(x=>x.platform==='漫画'&&x.images?.common&&(!only||volume(x)===1)).map(x=>entry(x,x.series?'漫画系列':'漫画'))
   books=items=items.filter(x=>x.platform==='漫画')
   bookQuery=q
   const matches=items.filter(x=>x.series)
@@ -346,6 +355,11 @@ async function bgSearch(q,id){
   singles=volumes.get(active.id)
  }else singles=items.filter(x=>x.images?.common)
  const list=singles.filter(x=>!only||volume(x)===1).sort((a,b)=>(volume(a)??999)-(volume(b)??999))
+ if(from||$('order').value!=='relevance'){
+  if(id!==seq)return []
+  $('msg').textContent='正在查询单行本出版年份…'
+  await volumeDates(only?list.slice(0,1):list,id)
+ }
  const cards=list.map(x=>{
   const n=volume(x),label=n?'第 '+n+' 卷':'漫画'
   return entry(x,label,active&&n?(active.name_cn||active.name)+' '+label:null)
@@ -418,19 +432,78 @@ $('fuzzy').onchange=()=>{
  load()
 }
 $('original').onclick=()=>load(true)
+let from='',to='',pool=null
+const dates=new Map()
+function displayMatches(){
+ if(!pool)return
+ const {list,query}=pool
+ const sorted=list.filter(x=>!(from||to)||(Number(x.year)>0&&(!from||x.year>=from)&&(!to||x.year<=to)))
+ const order=$('order').value
+ if(order!=='relevance')sorted.sort((a,b)=>{
+  if(!+a.year||!+b.year)return Boolean(+b.year)-Boolean(+a.year)
+  return (a.year-b.year)*(order==='new'?-1:1)
+ })
+ const start=sorted.length?offset%sorted.length:0
+ found=query?sorted:sorted.concat(sorted).slice(start,start+Math.min(9,sorted.length))
+ $('msg').textContent=found.length?'':from?'当前结果中没有符合年份的作品，请调整年份或关键词。':comic()&&$('first').checked?'没有找到明确标为第 1 卷的封面，请切换系列或取消勾选。':'未找到带海报的作品，请尝试原名或其他关键词。'
+ showCards();$('results').scrollTop=0
+}
+async function volumeDates(items,id){
+ const pending=items.filter(x=>!x.date&&!dates.has(x.id))
+ async function next(){
+  while(pending.length&&id===seq){
+   const x=pending.shift()
+   try{
+    const res=await fetch('https://api.bgm.tv/v0/subjects/'+x.id,{signal:AbortSignal.timeout(5000)})
+    if(res.ok)dates.set(x.id,(await res.json()).date||'')
+    if(res.status===429)pending.length=0
+   }catch{}
+  }
+ }
+ await Promise.all([next(),next(),next()])
+ for(const x of items)if(!x.date)x.date=dates.get(x.id)||''
+}
+$('order').onchange=()=>{
+ offset=0
+ if(comic()&&pool?.list.some(x=>!x.year)&&$('order').value!=='relevance')load()
+ else displayMatches()
+}
+$('clearYear').onclick=()=>{$('year').value='';load()}
 async function load(raw=false){
  $('match').hidden=true
  const enabled=$('fuzzy').checked&&raw!==true
  $('mode').textContent=enabled?'本地词库 · 可用时启用端侧 AI':''
 
  let id=++seq,q=$('query').value.trim();$('series').hidden=true;found=[];showCards();$('msg').textContent='加载中…'
+ pool=null;offset=q?0:offset
+ const value=$('year').value.trim()
+ $('clearYear').hidden=!value
+ const range=value.match(/^([1-9]\d{3})(?:\s*[-~–—至]\s*([1-9]\d{3}))?$/)
+ if(value&&(!range||range[2]&&range[2]<range[1])){
+  $('msg').textContent='请输入四位年份或从早到晚的范围，例如 2024 或 2020-2025。'
+  return
+ }
+ from=range?.[1]||'';to=range?.[2]||from
  $('caption').textContent=q?'搜索结果':source==='bg'?'精选动画':$('kind').value==='tv'?'热门剧集':'热门电影'
  $('reset').innerHTML=icon('refresh')+(q?'返回推荐':'换一批')
- $('reset').hidden=comic()&&!q
+ $('reset').hidden=comic()&&!q&&!from
  if(comic()){
-  $('caption').textContent=q?'漫画搜索结果':'漫画搜索'
+  pool=null;offset=q?0:offset
+ const value=$('year').value.trim()
+ $('clearYear').hidden=!value
+ const range=value.match(/^([1-9]\d{3})(?:\s*[-~–—至]\s*([1-9]\d{3}))?$/)
+ if(value&&(!range||range[2]&&range[2]<range[1])){
+  $('msg').textContent='请输入四位年份或从早到晚的范围，例如 2024 或 2020-2025。'
+  return
+ }
+ from=range?.[1]||'';to=range?.[2]||from
+ $('caption').textContent=q?'漫画搜索结果':'漫画搜索'
   $('reset').textContent='清空'
-  if(!q){$('msg').textContent='输入漫画名，例如「葬送的芙莉莲」。可勾选只看第 1 卷。';return}
+  if(!q&&!from){$('msg').textContent='输入漫画名，例如「葬送的芙莉莲」。可勾选只看第 1 卷。';return}
+ }
+ if(!q&&from){
+  $('caption').textContent='年份筛选'
+  $('reset').innerHTML=icon('refresh')+'换一批'
  }
  if(source==='tm'){
   if(location.origin!==new URL(official).origin){
@@ -453,9 +526,8 @@ async function load(raw=false){
  $('msg').textContent='加载中…'
  let list=source==='tm'?await tmdb(q):await bgSearch(q,id)
  if(id!==seq)return
- found=q?list:list.concat(list).slice(offset%list.length,offset%list.length+Math.min(9,list.length))
- $('msg').textContent=found.length?'':comic()&&$('first').checked?'没有找到明确标为第 1 卷的封面，请切换系列或取消勾选。':'未找到带海报的作品，请尝试原名或其他关键词。'
- showCards();$('results').scrollTop=0
+ pool={list,query:q}
+ displayMatches()
  }catch(e){if(id===seq)$('msg').textContent=source==='tm'&&(e.message.includes('搜索频率')||e.message.startsWith('TMDB'))?e.message:'加载失败，请检查网络后重试。'}
 }
 function switchKind(){
@@ -474,7 +546,9 @@ for(let k of ['bg','tm'])$(k).onclick=()=>{
 }
 $('reset').onclick=()=>{offset=$('query').value?0:offset+6;$('query').value='';load()}
 $('query').onsearch=()=>{if(!$('query').value)load()}
-document.querySelector('form').onsubmit=e=>{e.preventDefault();load()}
+$('searchForm').onsubmit=e=>{e.preventDefault();offset=0;load()}
+$('year').oninput=()=>{$('clearYear').hidden=!$('year').value}
+$('year').onchange=()=>{offset=0;if(!$('year').value)load()}
 function download(blob,ext){
  let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=state.title+'.'+ext;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
 }
