@@ -102,7 +102,7 @@ function render(){
  if(i===5)$('tray').append(z)
  else{let row=document.createElement('div');row.className='row';row.innerHTML='<div class="rank" style="background:'+colors[i]+'">'+labels[i]+'</div>';row.append(z);$('board').append(row)}
  z.append(...r.map(x=>card(x,false)))
- z.onclick=e=>{if(e.target===z&&!r.length){setDest(i);$('query').focus();$('library').scrollIntoView({block:'nearest'})}}
+ z.onclick=e=>{if(e.target===z&&!r.length){$('query').focus();$('library').scrollIntoView({block:'nearest'})}}
  z.ondragover=e=>{e.preventDefault();z.classList.add('over')}
  z.ondragleave=e=>{if(!z.contains(e.relatedTarget))z.classList.remove('over')}
  z.ondrop=e=>{e.preventDefault();z.classList.remove('over');let b=e.target.closest('.card');if(b&&e.clientX>b.getBoundingClientRect().left+b.offsetWidth/2)b=b.nextElementSibling;if(drag)move(drag,i,b?.dataset.id);drag=null}
@@ -115,6 +115,7 @@ function render(){
 }
 function showCards(){$('results').replaceChildren(...found.map(x=>card(x,true)))}
 $('clearBoard').onclick=()=>{
+ setDest(labels.indexOf('待评价'))
  change(()=>{state.rows=labels.map(()=>[])})
  toast('榜单已清空，刷新前可撤销')
 }
