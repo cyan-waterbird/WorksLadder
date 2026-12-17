@@ -380,7 +380,54 @@ document.querySelector('form').onsubmit=e=>{e.preventDefault();load()}
 function download(blob,ext){
  let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=state.title+'.'+ext;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
 }
-$('save').onclick=async()=>{
+function exportLayout(rows,names,columns,balance){
+ // Design units preserve the original 8-column spacing and 2:3 covers.
+ const width=1860,scale=1600/(columns*200),step=names?340:296
+ const lines=rows.map(row=>{
+  const count=Math.max(1,Math.ceil(row.length/columns))
+  return Array.from({length:count},(_,i)=>balance
+   ? Math.floor(row.length/count)+Number(i<row.length%count)
+   : Math.max(0,Math.min(columns,row.length-i*columns)))
+ })
+ const heights=lines.map(line=>Math.ceil((line.length*step+12)*scale))
+ const height=184+heights.reduce((sum,h)=>sum+h+10,0)
+ return {width,height,scale,step,lines,heights}
+}
+$('save').onclick=()=>{
+ const rows=state.rows.slice(0,5)
+ if(!rows.some(r=>r.length))return toast('先将作品加入任一等级')
+ dialog('导出 PNG',`
+  <label class="flex" style="margin:18px 0"><span class="grow">每排最多</span><select id="columns"></select></label>
+  <label><input type="checkbox" id="balance"> 均衡分行</label>
+  <p id="dimensions"></p>
+  <div id="distribution"></div>
+  <p>海报保持 2:3，图片高度随排数变化。待评价作品不导出。</p>
+  <button class="accent" id="confirmExport" style="width:100%;margin:0">下载 PNG</button>`)
+ const select=$('columns'),balance=$('balance')
+ for(let n=1;n<=20;n++)select.add(new Option(n+' 张',n))
+ select.value=localStorage.wlColumns||'8'
+ balance.checked=localStorage.wlBalance==='1'
+ function preview(){
+  const layout=exportLayout(rows,state.names,+select.value,balance.checked)
+  const tooTall=layout.height>30000
+  $('dimensions').textContent=layout.width+' × '+layout.height+' px'+(tooTall?' · 图片过长，请增加每排张数':'')
+  $('confirmExport').disabled=tooTall
+  $('distribution').innerHTML=layout.lines.map((line,i)=>{
+   const summary=line.length<=6?line.join(' + '):line.length+' 排，末排 '+line.at(-1)
+   return '<div class="flex" style="margin:7px 0"><b style="background:'+colors[i]+';color:#161719;padding:5px;width:68px;text-align:center;border-radius:5px">'+labels[i]+'</b><span class="grow">'+summary+' 张</span><small>'+rows[i].length+' 部</small></div>'
+  }).join('')
+ }
+ select.onchange=balance.onchange=preview
+ preview()
+ $('confirmExport').onclick=()=>{
+  localStorage.wlColumns=select.value
+  localStorage.wlBalance=balance.checked?'1':'0'
+  $('modal').close()
+  exportPNG(+select.value,balance.checked)
+ }
+}
+async function exportPNG(columns,balance){
+
  const accent=getComputedStyle(document.body).getPropertyValue('--cyan').trim()
  const day=lightMode(),ink=day?'#132c34':'white'
  let data=structuredClone(state),rows=data.rows.slice(0,5),button=$('save'),old=button.innerHTML
@@ -389,8 +436,8 @@ $('save').onclick=async()=>{
  try{
  const images=new Map()
  await Promise.all(rows.flat().map(async x=>{let img=new Image();img.crossOrigin='anonymous';for(let path of new Set([remote(x.pic),x.pic])){img.src=path;try{await img.decode();images.set(x.id,img);break}catch{}}}))
- let step=data.names?340:296,h=rows.map(r=>Math.max(1,Math.ceil(r.length/8))*step+12)
- let c=document.createElement('canvas');c.width=1860;c.height=184+h.reduce((a,b)=>a+b+10,0)
+ const {width,height,scale,step,lines,heights:h}=exportLayout(rows,data.names,columns,balance)
+ let c=document.createElement('canvas');c.width=width;c.height=height
  if(c.height>30000)throw Error()
  let g=c.getContext('2d');g.fillStyle=day?'#f1f9fa':'#0e151a';g.fillRect(0,0,c.width,c.height)
  function label(s,x,y,size,color,w,align='center'){g.fillStyle=color;g.textAlign=align;g.textBaseline='middle';g.font='bold '+size+'px sans-serif';g.fillText(s,x,y,w)}
@@ -398,12 +445,20 @@ $('save').onclick=async()=>{
  let y=152
  rows.forEach((r,i)=>{
  g.fillStyle=day?'white':'#192329';g.fillRect(34,y,1792,h[i]);g.fillStyle=colors[i];g.fillRect(34,y,180,h[i]);label(labels[i],124,y+h[i]/2,44,'#161719',170)
- r.forEach((x,j)=>{
- let a=228+j%8*200,b=y+12+Math.floor(j/8)*step,img=images.get(x.id)
+ g.save()
+ g.translate(220,y)
+ g.scale(scale,scale)
+ let index=0
+ lines[i].forEach((count,line)=>{
+ for(let col=0;col<count;col++){
+ const x=r[index++],a=6+col*200,b=12+line*step,img=images.get(x.id)
  if(img){let w=Math.min(img.width,img.height*2/3),height=w*1.5;g.drawImage(img,(img.width-w)/2,(img.height-height)/2,w,height,a,b,188,282)}
  else label(x.name,a+94,b+140,24,ink,182)
  if(data.names)label(x.name.length>8?x.name.slice(0,7)+'…':x.name,a+94,b+308,23,ink,186)
- });y+=h[i]+10
+ }
+ })
+ g.restore()
+ y+=h[i]+10
  })
  let blob=await new Promise(resolve=>c.toBlob(resolve));if(!blob)throw Error()
  download(blob,'png');toast(images.size<rows.flat().length?'部分海报加载失败，已用片名替代':'榜单已导出，不含待评价作品')
