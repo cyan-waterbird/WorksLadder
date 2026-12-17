@@ -99,12 +99,21 @@ $('settings').onclick=()=>{
  change(()=>state=data);$('modal').close()}catch{alert('备份文件格式错误')}
  }
 }
+// Set to the deployed Worker origin after verification.
+const sharedSearch = ''
 async function tmdb(q){
  let type=$('kind').value,key=sessionStorage.tmdb,params=new URLSearchParams({language:'zh-CN',include_adult:'false'}),headers={}
- if(key.includes('.'))headers.Authorization='Bearer '+key
- else params.set('api_key',key)
- if(q)params.set('query',q)
- let res=await fetch('https://api.themoviedb.org/3/'+(q?'search/'+type:type+'/popular')+'?'+params,{headers})
+ let endpoint
+ if(!key){
+  endpoint=sharedSearch+'/tmdb?'+new URLSearchParams({type,q})
+ }else{
+  if(key.includes('.'))headers.Authorization='Bearer '+key
+  else params.set('api_key',key)
+  if(q)params.set('query',q)
+  endpoint='https://api.themoviedb.org/3/'+(q?'search/'+type:type+'/popular')+'?'+params
+ }
+ let res=await fetch(endpoint,{headers})
+ if(res.status===429)throw Error('搜索频率过高，请稍后再试。')
  if(!res.ok)throw Error(res.status===401?'凭据无效，请在设置中重新填写。':'TMDB 暂时不可用')
  return (await res.json()).results.filter(x=>x.poster_path&&x.media_type!=='person').map(x=>({kind:type==='movie'?'电影':'剧集',id:type+x.id,name:x.title||x.name,year:(x.release_date||x.first_air_date||'').slice(0,4),pic:'https://image.tmdb.org/t/p/w342'+x.poster_path}))
 }
@@ -234,7 +243,7 @@ async function load(raw=false){
   $('reset').textContent='清空'
   if(!q){$('msg').textContent='输入漫画名，例如「葬送的芙莉莲」。可勾选只看第 1 卷。';return}
  }
- if(source==='tm'&&!sessionStorage.tmdb){$('msg').innerHTML='<p>使用 TMDB 搜索电影和剧集，需要先填写个人 API 凭据。</p><button id="setup">设置 TMDB</button>';$('setup').onclick=$('settings').onclick;return}
+ if(source==='tm'&&!sharedSearch&&!sessionStorage.tmdb){$('msg').innerHTML='<p>使用 TMDB 搜索电影和剧集，需要先填写个人 API 凭据。</p><button id="setup">设置 TMDB</button>';$('setup').onclick=$('settings').onclick;return}
  try{
  if(q&&enabled){
   const [guess,method]=await predict(q,$('kind').value,id)
@@ -252,7 +261,7 @@ async function load(raw=false){
  found=q?list:list.concat(list).slice(offset%list.length,offset%list.length+Math.min(9,list.length))
  $('msg').textContent=found.length?'':comic()&&$('first').checked?'没有找到明确标为第 1 卷的封面，请切换系列或取消勾选。':'未找到带海报的作品，请尝试原名或其他关键词。'
  showCards();$('results').scrollTop=0
- }catch(e){if(id===seq)$('msg').textContent=source==='tm'&&e.message.includes('凭据')?e.message:'加载失败，请检查网络后重试。'}
+ }catch(e){if(id===seq)$('msg').textContent=source==='tm'&&(e.message.includes('凭据')||e.message.includes('搜索频率'))?e.message:'加载失败，请检查网络后重试。'}
 }
 function switchKind(){
  offset=0;$('only').hidden=!comic()
