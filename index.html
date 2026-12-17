@@ -59,6 +59,9 @@ dialog button:disabled{opacity:.4;cursor:default}
 #refine select{font-size:13px;max-width:48%}
 #year{font-size:13px;min-width:0;padding:10px 6px;background:transparent;border:1px solid var(--line)}
 #clearYear{padding:6px}
+#area{background:transparent;border:1px solid var(--line);padding:9px;font-size:13px}
+#more{width:100%;margin-top:10px}
+[hidden]{display:none!important}
 </style>
 <header><nav><div class="mark"></div><div class="brand">WorksLadder</div><small>影阶</small><div class="grow"></div><small id="saved"></small><button id="theme"></button><button id="settings" title="设置与备份" data-icon="settings"></button><button class="accent" id="save" data-icon="download">导出 PNG</button></nav></header>
 <main><section><div class="flex"><h1 class="title" id="heading"></h1><button class="plain" title="修改标题" id="edit" data-icon="pen"></button><button id="tiers">编辑栏目</button></div>
@@ -70,8 +73,9 @@ dialog button:disabled{opacity:.4;cursor:default}
 <div class="flex filters"><label><input type="checkbox" id="fuzzy"> AI 模糊搜索</label><small class="grow" id="mode"></small></div>
 <form id="searchForm"><input id="query" type="search" placeholder="搜索动画名称…" maxlength="100"><button class="accent" title="搜索" data-icon="search"></button></form>
 <div id="refine"><select id="order" aria-label="搜索结果排序"><option value="relevance">相关度</option><option value="new">年份 ↓ 新到旧</option><option value="old">年份 ↑ 旧到新</option></select><input id="year" form="searchForm" aria-label="年份或年份范围" placeholder="年份 2020-2025" title="例如 2024 或 2020-2025" maxlength="15"><button id="clearYear" class="plain" title="清除年份" hidden>✕</button></div>
+<div class="flex" style="margin-top:8px"><input id="area" form="searchForm" maxlength="60" aria-label="作品产地" placeholder="输入国家或地区（可选）"><button class="plain" id="clearArea" title="清除地区" hidden>✕</button></div>
 <div hidden id="match" style="margin-top:10px;overflow-wrap:anywhere"><small id="guess"></small> <button class="plain" id="original">按原词搜</button></div>
-<select hidden id="series" aria-label="选择漫画系列"></select><div class="flex section"><small id="caption"></small><div class="grow"></div><button class="plain" id="reset" data-icon="refresh">换一批</button></div><div id="msg"></div><div id="results"></div></aside></main>
+<select hidden id="series" aria-label="选择漫画系列"></select><div class="flex section"><small id="caption"></small><div class="grow"></div><button class="plain" id="reset" data-icon="refresh">换一批</button></div><div id="msg"></div><div id="results"></div><button id="more" hidden>加载更多</button></aside></main>
 <dialog id="modal"></dialog><div id="toast" hidden></div>
 <script>
 const $=id=>document.getElementById(id)
@@ -155,7 +159,7 @@ function editTiers(focusIndex){
  draw(focusIndex)
 }
 $('tiers').onclick=()=>editTiers()
-let historyList=[],source='bg',drag=null,found=[],timer,seq=0,offset=0
+let historyList=[],source='bg',drag=null,found=[],timer,seq=0
 function toast(s){$('toast').textContent=s;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,2600)}
 function change(fn){historyList.push(structuredClone(state));if(historyList.length>40)historyList.shift();fn();render()}
 function locate(x){return state.rows.findIndex(r=>r.some(y=>y.id===x.id))}
@@ -215,6 +219,7 @@ window.addEventListener('blur',endDrag)
 function card(x,lib){
  let b=document.createElement('button'),img=new Image(),s=document.createElement('span')
  b.className='card';b.dataset.id=x.id;b.title=x.name+' '+x.year;img.crossOrigin="anonymous";img.src=remote(x.pic);img.onerror=()=>{img.onerror=null;img.src=x.pic};img.alt=x.name;img.draggable=false;b.append(img)
+ if(lib)img.loading='lazy'
  if(lib||state.names){s.textContent=x.name;b.append(s)}
  if(lib){let meta=document.createElement('small');meta.textContent=[x.kind||'动画',x.year].filter(Boolean).join(' · ');b.append(meta);let a=document.createElement('i'),added=locate(x)>=0;a.textContent=added?'✓':'+';b.append(a);b.classList.toggle('added',added)}
  b.draggable=true;b.ondragstart=e=>{drag=x;e.dataTransfer.setData('text/plain',x.id)};b.ondragend=endDrag
@@ -303,13 +308,89 @@ $('settings').onclick=()=>{
 }
 const sharedSearch = 'https://worksladder-search.ryogoyamamoto06.workers.dev'
 const official = 'https://cyan-waterbird.github.io/WorksLadder/?v=cyan1'
-async function tmdb(q){
+const namesByArea=new Map(),areaTags=new Map()
+const cleanArea=s=>s.normalize('NFKC').toLowerCase().replace(/[\s·.,，()（）_-]/g,'')
+function registerAreas(){
+ const codes='AW AF AO AI AX AL AD AE AR AM AS AQ TF AG AU AT AZ BI BE BJ BQ BF BD BG BH BS BA BL BY BZ BM BO BR BB BN BT BV BW CF CA CC CH CL CN CI CM CD CG CK CO KM CV CR CU CW CX KY CY CZ DE DJ DM DK DO DZ EC EG ER EH ES EE ET FI FJ FK FR FO FM GA GB GE GG GH GI GN GP GM GW GQ GR GD GL GT GF GU GY HK HM HN HR HT HU ID IM IN IO IE IR IQ IS IL IT JM JE JO JP KZ KE KG KH KI KN KR KW LA LB LR LY LC LI LK LS LT LU LV MO MF MA MC MD MG MV MX MH MK ML MT MM ME MN MP MZ MR MS MQ MU MW MY YT NA NC NE NF NG NI NU NL NO NP NR NZ OM PK PA PN PE PH PW PG PL PR KP PT PY PS PF QA RE RO RU RW SA SD SN SG GS SH SJ SB SL SV SM SO PM RS SS ST SR SK SI SE SZ SX SC SY TC TD TG TH TJ TK TM TL TO TT TN TR TV TW TZ UG UA UM UY US UZ VA VC VE VG VI VN VU WF WS YE ZA ZM ZW'.split(' ')
+ for(const locale of ['zh-Hant','en','zh-Hans']){
+  const fmt=new Intl.DisplayNames([locale],{type:'region'})
+  for(const code of codes){
+   const name=fmt.of(code)
+   namesByArea.set(cleanArea(name),code)
+   namesByArea.set(code.toLowerCase(),code)
+   areaTags.set(code,name)
+  }
+ }
+ const variants={
+ CN:'中国 中國 中华人民共和国 中華人民共和國 CHN 中国大陆 中國大陸 大陆 大陸 内地 国产 PRC China 中国内地',
+ TW:'台湾 臺灣 台灣 臺湾 中国台湾 中国台灣 中國台湾 中國臺湾 中国臺灣 中國台灣 中國臺灣 中国臺湾 中国台湾省 台湾省 中华民国 中華民國 Taiwan',
+ HK:'香港 中国香港 中國香港 香港特别行政区',MO:'澳门 澳門 中国澳门 中國澳門',
+ KR:'韩国 韓國 大韩民国 南韓國 南朝鮮 KR KOR 大韓民國 南朝鲜 南朝鮮 南韩 南韓 SouthKorea ROK 대한민국',
+ KP:'朝鲜 北朝鲜 北韩 朝鲜民主主义人民共和国 NorthKorea',
+ JP:'日本 日本国 日本國 日漫 日本漫画 日本动画 Japan JPN にほん',
+ US:'美国 美國 美利坚合众国 美利堅合眾國 美籍 美国电影 USA U.S.A. America UnitedStatesOfAmerica',
+ GB:'英国 英國 英格兰 联合王国 大不列颠及北爱尔兰联合王国 UK Britain',
+ FR:'法国 法國 法兰西共和国',DE:'德国 德國 德意志联邦共和国',RU:'俄罗斯 俄羅斯 俄罗斯联邦 俄国',
+ AU:'澳大利亚 澳洲',NZ:'新西兰 纽西兰',SG:'新加坡 星加坡',MY:'马来西亚 马来西亚联邦 大马',
+ IN:'印度 印度共和国',IT:'意大利 義大利',TH:'泰国 泰國 泰王国',ES:'西班牙 西班牙王国'
+ }
+ for(const [code,words] of Object.entries(variants)){
+  areaTags.set(code,words.split(' ')[0])
+  for(const word of words.split(' '))namesByArea.set(cleanArea(word),code)
+ }
+}
+function areaCode(raw){
+ if(!raw.trim())return ''
+ if(!namesByArea.size)registerAreas()
+ const text=cleanArea(raw)
+ if(!text)return null
+ if(namesByArea.has(text))return namesByArea.get(text)
+ if(text.length<3)return null
+ const hits=new Set()
+ for(const [name,code] of namesByArea){
+  if(name.startsWith(text)||(text.length>=4&&Math.abs(name.length-text.length)<=1&&distance(name,text)<=1))hits.add(code)
+ }
+ return hits.size===1?[...hits][0]:null
+}
+$('clearArea').onclick=()=>{$('area').value='';load()}
+$('area').oninput=()=>{$('clearArea').hidden=!$('area').value}
+async function nextPage(){
+ const current=pool
+ if(!current?.more||current.busy)return
+ current.busy=true
+ $('more').disabled=true
+ $('more').textContent='加载中…'
+ try{
+  const page={...current,page:current.page+1}
+  const items=source==='tm'?await tmdb(page):await bgSearch(page)
+  if(current!==pool)return
+  const seen=new Set(current.list.map(x=>x.id))
+  current.list.push(...items.filter(x=>!seen.has(x.id)&&seen.add(x.id)))
+  current.page=page.page
+  current.more=page.more
+  displayMatches(true)
+ }catch{
+  if(pool===current)$('more').textContent='加载失败，点击重试'
+ }finally{
+  current.busy=false
+  if(pool===current)$('more').disabled=false
+ }
+}
+$('more').onclick=nextPage
+$('results').addEventListener('scroll',()=>{
+ const r=$('results')
+ if(r.scrollTop>0&&r.scrollHeight-r.clientHeight-r.scrollTop<65)nextPage()
+})
+async function tmdb(request){
+ const {query:q,page,area}=request
  const type=$('kind').value
- const endpoint=sharedSearch+'/tmdb?'+new URLSearchParams({type,q,from,to})
+ const endpoint=sharedSearch+'/tmdb?'+new URLSearchParams({type,q,from,to,page,area})
  const res=await fetch(endpoint)
  if(res.status===429)throw Error('搜索频率过高，请稍后再试。')
  if(!res.ok)throw Error('TMDB 全站搜索暂时不可用，请稍后重试。')
- return (await res.json()).results.filter(x=>x.poster_path&&x.media_type!=='person').map(x=>({kind:type==='movie'?'电影':'剧集',id:type+x.id,name:x.title||x.name,year:(x.release_date||x.first_air_date||'').slice(0,4),pic:'https://image.tmdb.org/t/p/w342'+x.poster_path}))
+ const data=await res.json()
+ request.more=data.more
+ return data.results.filter(x=>x.poster_path&&x.media_type!=='person').map(x=>({kind:type==='movie'?'电影':'剧集',id:type+x.id,name:x.title||x.name,year:(x.release_date||x.first_air_date||'').slice(0,4),pic:'https://image.tmdb.org/t/p/w342'+x.poster_path}))
 }
 const popular=[{"id": "b400602", "name": "葬送的芙莉莲", "year": "2023", "pic": "/cover/l/13/c5/400602_ZI8Y9.jpg"}, {"id": "b253", "name": "星际牛仔", "year": "1998", "pic": "/cover/l/c2/4c/253_jJJj9.jpg"}, {"id": "b160209", "name": "你的名字。", "year": "2016", "pic": "/cover/l/20/15/160209_2UzU8.jpg"}, {"id": "b328609", "name": "孤独摇滚！", "year": "2022", "pic": "/cover/l/e2/e7/328609_2EHLJ.jpg"}, {"id": "b373247", "name": "无职转生 第二季 ～到了异世界就拿出真本事～", "year": "2023", "pic": "/cover/l/cf/55/373247_aBFR1.jpg"}, {"id": "b302", "name": "龙猫", "year": "1988", "pic": "/cover/l/57/7b/302_VYbvw.jpg"}, {"id": "b876", "name": "CLANNAD 〜AFTER STORY〜", "year": "2008", "pic": "/cover/l/67/d1/876_dCfrd.jpg"}, {"id": "b285776", "name": "异度侵入", "year": "2020", "pic": "/cover/l/73/90/285776_57c5p.jpg"}, {"id": "b9717", "name": "魔法少女小圆", "year": "2011", "pic": "/cover/l/cb/57/9717_sAVag.jpg"}, {"id": "b326", "name": "攻壳机动队 S.A.C. 2nd GIG", "year": "2004", "pic": "/cover/l/a6/66/326_D8wjw.jpg"}, {"id": "b265", "name": "新世纪福音战士", "year": "1995", "pic": "/cover/l/e5/69/265_Z5Uou.jpg"}]
 const remote=pic=>pic.startsWith('/cover/')?'https://lain.bgm.tv/r/400/pic'+pic:pic
@@ -321,28 +402,34 @@ const volume=x=>{
 function entry(x,kind,name){
  return {id:'b'+x.id,name:name||x.name_cn||x.name,kind,year:(x.date||'').slice(0,4),pic:'/cover/'+x.images.common.split('/cover/').pop()}
 }
-let books=[],bookQuery='',volumes=new Map()
-async function bgSearch(q,id){
+let books=[],bookQuery='',volumes=new Map(),bookMore=false
+async function bgSearch(request){
+ const {id,page,area}=request
  const manga=comic(),only=$('first').checked,select=$('series')
- if(!q&&!from)return manga?[]:popular
- const dated=from&&(!manga||!q)
+ const q=request.query.replace(/^《(.+)》$/,'$1')
+ const featured=!manga&&!q&&!from&&!area
+ if(featured&&page===1){request.more=true;return popular}
  const filter={type:[manga?1:2]}
- if(dated)filter.air_date=['>='+from+'-01-01','<='+to+'-12-31']
- if(manga)q=q.replace(/^《(.+)》$/,'$1')
+ if(from&&(!manga||!q))filter.air_date=['>='+from+'-01-01','<='+to+'-12-31']
+ if(area)filter.tag=[areaTags.get(area)]
+ const size=manga?40:24,skip=(page-(featured?2:1))*size
+ const key=JSON.stringify([q,area])
  let items=books
- if(!manga||!q||bookQuery!==q){
-  try{
-   const res=await fetch('https://api.bgm.tv/v0/search/subjects?limit='+(manga?40:18),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({keyword:q,filter,sort:q?'match':'rank'}),signal:AbortSignal.timeout(14000)})
-   items=(await res.json()).data
-  }catch(e){if(manga)throw e;return (await fetch('/search?q='+encodeURIComponent(q))).json()}
+ if(!manga||!q||key!==bookQuery||page>1){
+  const res=await fetch('https://api.bgm.tv/v0/search/subjects?limit='+size+'&offset='+skip,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({keyword:q,filter,sort:q?'match':'rank'}),signal:AbortSignal.timeout(14000)})
+  if(!res.ok)throw Error()
+  const data=await res.json()
   if(id!==seq)return []
+  items=data.data
+  request.more=items.length>0&&skip+items.length<data.total
   if(!manga)return items.filter(x=>x.images?.common).map(x=>entry(x,x.platform||'动画'))
-  if(!q)return items.filter(x=>x.platform==='漫画'&&x.images?.common&&(!only||volume(x)===1)).map(x=>entry(x,x.series?'漫画系列':'漫画'))
-  books=items=items.filter(x=>x.platform==='漫画')
-  bookQuery=q
+  items=items.filter(x=>x.platform==='漫画')
+  if(!q||page>1)return items.filter(x=>x.images?.common&&(!only||volume(x)===1)).map(x=>entry(x,x.series?'漫画系列':'漫画'))
+  books=items;bookMore=request.more;bookQuery=key
   const matches=items.filter(x=>x.series)
   select.replaceChildren(...matches.map(x=>new Option((x.name_cn||x.name)+' · '+(x.date||x.id),x.id)))
  }
+ request.more=!only&&bookMore
  const active=items.find(x=>String(x.id)===select.value)
  select.hidden=!active
  let singles=[]
@@ -434,7 +521,7 @@ $('fuzzy').onchange=()=>{
 $('original').onclick=()=>load(true)
 let from='',to='',pool=null
 const dates=new Map()
-function displayMatches(){
+function displayMatches(append=false){
  if(!pool)return
  const {list,query}=pool
  const sorted=list.filter(x=>!(from||to)||(Number(x.year)>0&&(!from||x.year>=from)&&(!to||x.year<=to)))
@@ -443,10 +530,14 @@ function displayMatches(){
   if(!+a.year||!+b.year)return Boolean(+b.year)-Boolean(+a.year)
   return (a.year-b.year)*(order==='new'?-1:1)
  })
- const start=sorted.length?offset%sorted.length:0
- found=query?sorted:sorted.concat(sorted).slice(start,start+Math.min(9,sorted.length))
- $('msg').textContent=found.length?'':from?'当前结果中没有符合年份的作品，请调整年份或关键词。':comic()&&$('first').checked?'没有找到明确标为第 1 卷的封面，请切换系列或取消勾选。':'未找到带海报的作品，请尝试原名或其他关键词。'
- showCards();$('results').scrollTop=0
+ const r=$('results'),top=append?r.scrollTop:0
+ found=sorted
+ $('msg').textContent=found.length?'':pool.more?'本页没有匹配作品，可继续加载。':from?'没有符合年份的作品，请调整筛选。':comic()&&$('first').checked?'未找到第 1 卷，请切换系列或取消勾选。':'没有匹配的海报，请调整关键词或筛选。'
+ if(append&&order==='relevance')r.append(...found.slice(r.children.length).map(x=>card(x,true)))
+ else showCards()
+ r.scrollTop=top
+ $('more').hidden=!pool.more
+ $('more').textContent='加载更多 · 已显示 '+found.length+' 部'
 }
 async function volumeDates(items,id){
  const pending=items.filter(x=>!x.date&&!dates.has(x.id))
@@ -464,7 +555,6 @@ async function volumeDates(items,id){
  for(const x of items)if(!x.date)x.date=dates.get(x.id)||''
 }
 $('order').onchange=()=>{
- offset=0
  if(comic()&&pool?.list.some(x=>!x.year)&&$('order').value!=='relevance')load()
  else displayMatches()
 }
@@ -475,7 +565,11 @@ async function load(raw=false){
  $('mode').textContent=enabled?'本地词库 · 可用时启用端侧 AI':''
 
  let id=++seq,q=$('query').value.trim();$('series').hidden=true;found=[];showCards();$('msg').textContent='加载中…'
- pool=null;offset=q?0:offset
+ pool=null
+ $('more').hidden=true;$('more').disabled=false
+ const area=areaCode($('area').value)
+ $('clearArea').hidden=!$('area').value
+ if(area===null){$('msg').textContent='无法唯一识别地区，请输入更完整的名称或两位代码。';return}
  const value=$('year').value.trim()
  $('clearYear').hidden=!value
  const range=value.match(/^([1-9]\d{3})(?:\s*[-~–—至]\s*([1-9]\d{3}))?$/)
@@ -484,27 +578,9 @@ async function load(raw=false){
   return
  }
  from=range?.[1]||'';to=range?.[2]||from
- $('caption').textContent=q?'搜索结果':source==='bg'?'精选动画':$('kind').value==='tv'?'热门剧集':'热门电影'
- $('reset').innerHTML=icon('refresh')+(q?'返回推荐':'换一批')
- $('reset').hidden=comic()&&!q&&!from
- if(comic()){
-  pool=null;offset=q?0:offset
- const value=$('year').value.trim()
- $('clearYear').hidden=!value
- const range=value.match(/^([1-9]\d{3})(?:\s*[-~–—至]\s*([1-9]\d{3}))?$/)
- if(value&&(!range||range[2]&&range[2]<range[1])){
-  $('msg').textContent='请输入四位年份或从早到晚的范围，例如 2024 或 2020-2025。'
-  return
- }
- from=range?.[1]||'';to=range?.[2]||from
- $('caption').textContent=q?'漫画搜索结果':'漫画搜索'
-  $('reset').textContent='清空'
-  if(!q&&!from){$('msg').textContent='输入漫画名，例如「葬送的芙莉莲」。可勾选只看第 1 卷。';return}
- }
- if(!q&&from){
-  $('caption').textContent='年份筛选'
-  $('reset').innerHTML=icon('refresh')+'换一批'
- }
+ $('caption').textContent=q?'搜索结果':from||area?'筛选结果':comic()?'热门漫画':source==='bg'?'精选动画':$('kind').value==='tv'?'热门剧集':'热门电影'
+ $('reset').hidden=!(q||from||area)
+ $('reset').innerHTML=icon('refresh')+'清空筛选'
  if(source==='tm'){
   if(location.origin!==new URL(official).origin){
    $('msg').innerHTML='<p>此版本可在主站免密钥搜索电影和剧集。已有榜单可通过设置备份后导入。</p><a href="'+official+'&source=tm" target="_blank" rel="noopener">打开主站 TMDB 搜索 ↗</a>'
@@ -524,14 +600,15 @@ async function load(raw=false){
   }
  }
  $('msg').textContent='加载中…'
- let list=source==='tm'?await tmdb(q):await bgSearch(q,id)
+ const page={id,page:1,area,query:q,more:false}
+ const list=source==='tm'?await tmdb(page):await bgSearch(page)
  if(id!==seq)return
- pool={list,query:q}
+ pool={...page,list}
  displayMatches()
  }catch(e){if(id===seq)$('msg').textContent=source==='tm'&&(e.message.includes('搜索频率')||e.message.startsWith('TMDB'))?e.message:'加载失败，请检查网络后重试。'}
 }
 function switchKind(){
- offset=0;$('only').hidden=!comic()
+ $('only').hidden=!comic()
  $('query').placeholder='搜索'+$('kind').selectedOptions[0].text+'名称…'
  load()
 }
@@ -544,11 +621,11 @@ for(let k of ['bg','tm'])$(k).onclick=()=>{
  $('kind').replaceChildren(...(k==='bg'?[new Option('动画','anime'),new Option('漫画','comic')]:[new Option('电影','movie'),new Option('剧集','tv')]))
  switchKind()
 }
-$('reset').onclick=()=>{offset=$('query').value?0:offset+6;$('query').value='';load()}
+$('reset').onclick=()=>{$('query').value=$('year').value=$('area').value='';load()}
 $('query').onsearch=()=>{if(!$('query').value)load()}
-$('searchForm').onsubmit=e=>{e.preventDefault();offset=0;load()}
+$('searchForm').onsubmit=e=>{e.preventDefault();load()}
 $('year').oninput=()=>{$('clearYear').hidden=!$('year').value}
-$('year').onchange=()=>{offset=0;if(!$('year').value)load()}
+$('year').onchange=()=>{if(!$('year').value)load()}
 function download(blob,ext){
  let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=state.title+'.'+ext;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
 }
