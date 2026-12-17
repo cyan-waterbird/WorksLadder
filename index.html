@@ -12,10 +12,13 @@ select{background:#292b30;color:white;border:1px solid #41434a;border-radius:8px
 .filters{margin-bottom:12px}.filters select{flex:1}#series{width:100%;margin-top:12px}
 .card small{display:block;font-size:11px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .brand{letter-spacing:-.7px}@media(max-width:400px){.brand{font-size:16px}.mark{width:22px;height:22px}nav{padding:0 8px}}
+#clearBoard:enabled{color:#ff9698}#clearBoard:disabled{opacity:.45;cursor:default}
+.info{flex-wrap:wrap;row-gap:4px}
+@media(max-width:420px){.info{gap:4px}.info .plain{padding:9px 4px}#undo svg{display:none}}
 </style>
 <header><nav><div class="mark"></div><div class="brand">WorksLadder</div><small>影阶</small><div class="grow"></div><small id="saved"></small><button id="settings" title="设置与备份" data-icon="settings"></button><button class="accent" id="save" data-icon="download">导出 PNG</button></nav></header>
 <main><section><div class="flex"><h1 class="title" id="heading"></h1><button class="plain" title="修改标题" id="edit" data-icon="pen"></button></div>
-<div class="flex info"><span id="stats"></span><div class="grow"></div><label><input type="checkbox" id="names"> 显示片名</label><button id="undo" title="撤销" class="plain" data-icon="undo">撤销</button></div>
+<div class="flex info"><span id="stats"></span><div class="grow"></div><label><input type="checkbox" id="names"> 显示片名</label><button id="undo" title="撤销" class="plain" data-icon="undo">撤销</button><button id="clearBoard" class="plain" title="清空所有等级和待评价作品，可撤销">重置榜单</button></div>
 <div id="board"></div><div class="tray"><div class="flex"><h2>待评价</h2><small id="count"></small><div class="grow"></div><small class="desktop">拖动排序 · 点击海报调整等级</small></div><div id="tray"></div></div></section>
 <aside id="library"><div class="flex"><h2 id="libTitle"></h2><div class="grow"></div><button class="plain" id="target">加入待评价</button></div>
 <div class="tabs flex"><button id="bg" class="active"><i class="dot"></i>Bangumi</button><button id="tm"><i class="dot" style="background:#47c6dc"></i>TMDB</button></div>
@@ -76,12 +79,17 @@ function render(){
  z.ondrop=e=>{e.preventDefault();z.classList.remove('over');let b=e.target.closest('.card');if(b&&e.clientX>b.getBoundingClientRect().left+b.offsetWidth/2)b=b.nextElementSibling;if(drag)move(drag,i,b?.dataset.id);drag=null}
  })
  $('stats').innerHTML='已评价 <b>'+state.rows.slice(0,5).flat().length+'</b> 部';$('count').textContent=state.rows[5].length+' 部'
+ $('clearBoard').disabled=!state.rows.some(row=>row.length)
  $('undo').disabled=!historyList.length;$('undo').style.opacity=historyList.length?1:.45
  showCards()
  try{localStorage.yingjie=JSON.stringify(state);$('saved').textContent='✓ 已保存到本机'}catch{$('saved').textContent='保存失败'}
 }
 function showCards(){$('results').replaceChildren(...found.map(x=>card(x,true)))}
-$('undo').onclick=()=>{state=historyList.pop();render()}
+$('clearBoard').onclick=()=>{
+ change(()=>{state.rows=labels.map(()=>[])})
+ toast('榜单已清空，刷新前可撤销')
+}
+$('undo').onclick=()=>{state=historyList.pop();render();$('toast').hidden=true}
 $('names').onchange=()=>change(()=>state.names=$('names').checked)
 $('edit').onclick=()=>{
  dialog('修改标题','<form id="rename"><input maxlength="60" required id="newTitle"><button class="accent" style="white-space:nowrap">保存</button></form>')
