@@ -63,8 +63,9 @@ dialog button:disabled{opacity:.4;cursor:default}
 #more{width:100%;margin-top:10px}
 [hidden]{display:none!important}
 #sortNote:not([hidden]){display:block}
-#formats{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px;margin:0 0 12px;font-size:13px}
-#formats label{display:flex;align-items:center;gap:4px;padding:6px 0}
+#formats{display:grid;grid-template-columns:auto repeat(3,1fr);align-items:center;gap:2px 8px;margin:0 0 12px;font-size:13px}
+#allFormats{grid-row:span 2}
+#formats label{white-space:nowrap;display:flex;align-items:center;gap:4px;padding:6px 0}
 #formats input{margin:0}
 #formats label:has(:checked){color:var(--cyan);font-weight:bold}
 #allFormats{padding:6px 7px}
@@ -80,8 +81,10 @@ dialog button:disabled{opacity:.4;cursor:default}
 <div id="formats" role="group" aria-label="动画类型（可多选）">
  <button id="allFormats" title="清除动画类型筛选">全部</button>
  <label><input type="checkbox" value="TV">TV</label>
- <label><input type="checkbox" value="剧场版">剧场版</label>
+ <label><input type="checkbox" value="WEB">WEB</label>
  <label><input type="checkbox" value="OVA">OVA</label>
+ <label><input type="checkbox" value="剧场版">剧场版</label>
+ <label><input type="checkbox" value="动态漫画">动态漫画</label>
  <label><input type="checkbox" value="其他">其他</label>
 </div>
 <div class="flex filters"><label><input type="checkbox" id="fuzzy"> AI 模糊搜索</label><small class="grow" id="mode"></small></div>
@@ -417,9 +420,6 @@ function entry(x,kind,name){
  return {id:'b'+x.id,score:x.rating?.score,votes:x.rating?.total,name:name||x.name_cn||x.name,kind,year:(x.date||'').slice(0,4),pic:'/cover/'+x.images.common.split('/cover/').pop()}
 }
 let books=[],bookQuery='',volumes=new Map(),bookMore=false
-function formatGroup(platform){
- return ['TV','剧场版','OVA'].includes(platform)?platform:'其他'
-}
 function selectedFormats(){
  return $('kind').value==='anime'?[...$('formats').querySelectorAll(':checked')].map(input=>input.value):[]
 }
@@ -439,7 +439,7 @@ async function bgSearch(request){
  const q=request.query.replace(/^《(.+)》$/,'$1')
  const game=$('kind').value==='game'
  const formats=request.formats
- const filtering=formats.length>0&&formats.length<4
+ const filtering=formats.length>0
  const featured=!game&&!manga&&!formats.length&&!q&&!from&&!area&&!request.metric
  if(featured&&page===1){request.more=true;return popular}
  const filter={type:[manga?1:game?4:2]}
@@ -459,11 +459,11 @@ async function bgSearch(request){
    const data=await res.json()
    if(id!==seq)return []
    request.more=data.data.length>0&&skip+data.data.length<data.total
-   items.push(...data.data.filter(x=>!filtering||(x.images?.common&&formats.includes(formatGroup(x.platform)))))
+   items.push(...data.data.filter(x=>!filtering||(x.images?.common&&formats.includes(x.platform))))
    if(!filtering||!request.more||items.length>=9||batch===4)break
    request.page++
   }
-  if(!manga)return items.filter(x=>x.images?.common).map(x=>entry(x,game?'游戏':x.platform||'其他'))
+  if(!manga)return items.filter(x=>x.images?.common).map(x=>entry(x,game?'游戏':x.platform||'动画'))
   items=items.filter(x=>x.platform==='漫画')
   if(!q||page>1)return items.filter(x=>x.images?.common&&(!only||volume(x)===1)).map(x=>entry(x,x.series?'漫画系列':'漫画'))
   books=items;bookMore=request.more;bookQuery=key
