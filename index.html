@@ -88,7 +88,7 @@ $('edit').onclick=()=>{
  $('newTitle').value=state.title;$('newTitle').select();$('rename').onsubmit=e=>{e.preventDefault();if($('newTitle').value.trim())change(()=>state.title=$('newTitle').value.trim());$('modal').close()}
 }
 $('settings').onclick=()=>{
- dialog('设置与备份','<p>TMDB API Key 或 API Read Access Token<br>仅保存在当前浏览器标签页，直接用于访问 TMDB。<a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">申请凭据 ↗</a></p><input id="token" type="password" placeholder="粘贴凭据，留空可清除"><button class="accent" id="apply">保存设置</button><hr><button id="backup">备份榜单</button><button id="restore">恢复备份</button><input hidden type="file" id="file" accept=".json"><p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>')
+ dialog('设置与备份','<p>个人 TMDB 凭据（可选）<br>留空使用全站搜索。个人 API Key 或读取令牌仅保存在当前浏览器标签页，直接用于访问 TMDB。<a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">申请凭据 ↗</a></p><input id="token" type="password" placeholder="粘贴凭据，留空使用全站搜索"><button class="accent" id="apply">保存设置</button><hr><button id="backup">备份榜单</button><button id="restore">恢复备份</button><input hidden type="file" id="file" accept=".json"><p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>')
  $('token').value=sessionStorage.tmdb||''
  $('apply').onclick=()=>{sessionStorage.tmdb=$('token').value.trim();$('modal').close();if(source==='tm')load()}
  $('backup').onclick=()=>download(new Blob([JSON.stringify(state)],{type:'application/json'}),'json')
@@ -99,8 +99,8 @@ $('settings').onclick=()=>{
  change(()=>state=data);$('modal').close()}catch{alert('备份文件格式错误')}
  }
 }
-// Set to the deployed Worker origin after verification.
-const sharedSearch = ''
+// Personal credentials are sent only to TMDB.
+const sharedSearch = 'https://worksladder-search.ryogoyamamoto06.workers.dev'
 async function tmdb(q){
  let type=$('kind').value,key=sessionStorage.tmdb,params=new URLSearchParams({language:'zh-CN',include_adult:'false'}),headers={}
  let endpoint
@@ -114,6 +114,7 @@ async function tmdb(q){
  }
  let res=await fetch(endpoint,{headers})
  if(res.status===429)throw Error('搜索频率过高，请稍后再试。')
+ if(!res.ok&&!key)throw Error('TMDB 全站搜索暂时不可用，请稍后重试或在设置中使用个人凭据。')
  if(!res.ok)throw Error(res.status===401?'凭据无效，请在设置中重新填写。':'TMDB 暂时不可用')
  return (await res.json()).results.filter(x=>x.poster_path&&x.media_type!=='person').map(x=>({kind:type==='movie'?'电影':'剧集',id:type+x.id,name:x.title||x.name,year:(x.release_date||x.first_air_date||'').slice(0,4),pic:'https://image.tmdb.org/t/p/w342'+x.poster_path}))
 }
@@ -261,7 +262,7 @@ async function load(raw=false){
  found=q?list:list.concat(list).slice(offset%list.length,offset%list.length+Math.min(9,list.length))
  $('msg').textContent=found.length?'':comic()&&$('first').checked?'没有找到明确标为第 1 卷的封面，请切换系列或取消勾选。':'未找到带海报的作品，请尝试原名或其他关键词。'
  showCards();$('results').scrollTop=0
- }catch(e){if(id===seq)$('msg').textContent=source==='tm'&&(e.message.includes('凭据')||e.message.includes('搜索频率'))?e.message:'加载失败，请检查网络后重试。'}
+ }catch(e){if(id===seq)$('msg').textContent=source==='tm'&&(e.message.includes('凭据')||e.message.includes('搜索频率')||e.message.startsWith('TMDB'))?e.message:'加载失败，请检查网络后重试。'}
 }
 function switchKind(){
  offset=0;$('only').hidden=!comic()
